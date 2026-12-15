@@ -15,6 +15,9 @@
       --btn-border: rgba(127, 127, 127, 0.25);
       --link: #0969da;
       --code-bg: rgba(127, 127, 127, 0.14);
+      --border: rgba(127, 127, 127, 0.28);
+      --muted: #57606a;
+      --accent: #0969da;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
@@ -28,6 +31,9 @@
         --btn-border: rgba(255, 255, 255, 0.18);
         --link: #7aa2f7;
         --code-bg: rgba(255, 255, 255, 0.1);
+        --border: rgba(255, 255, 255, 0.18);
+        --muted: #8b949e;
+        --accent: #7aa2f7;
       }
     }
 
@@ -109,6 +115,46 @@
     }
     .cm-image { max-width: 100%; height: auto; vertical-align: middle; border-radius: 4px; }
 
+    .cm-bullet { display: inline-block; width: 1ch; color: var(--muted); }
+    .cm-line.cm-blockquote {
+      border-left: 3px solid var(--border);
+      padding-left: 14px;
+      color: var(--muted);
+    }
+    .cm-line.cm-blockquote-2 { padding-left: 28px; }
+    .cm-line.cm-blockquote-3 { padding-left: 42px; }
+    .cm-code-block {
+      font-family: var(--mono);
+      background: var(--code-bg);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 8px 0;
+      overflow-x: auto;
+      white-space: pre;
+      font-size: 0.9em;
+      line-height: 1.55;
+    }
+    .cm-code-lang {
+      display: block;
+      font-size: 0.72em;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+    .cm-task-checkbox {
+      vertical-align: middle;
+      margin: 0 6px 2px 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .cm-hr {
+      display: block;
+      border-top: 1px solid var(--border);
+      margin: 0.6em 0;
+      height: 0;
+    }
+
     .cm-editor .cm-cursor {
       border-left-color: var(--caret);
     }
@@ -156,15 +202,149 @@
       }
     }
 
+    class BulletWidget extends WidgetType {
+      eq(other) {
+        return other instanceof BulletWidget;
+      }
+
+      toDOM() {
+        const span = document.createElement("span");
+        span.className = "cm-bullet";
+        span.textContent = "•";
+        return span;
+      }
+    }
+
+    class HrWidget extends WidgetType {
+      eq(other) {
+        return other instanceof HrWidget;
+      }
+
+      toDOM() {
+        const span = document.createElement("span");
+        span.className = "cm-hr";
+        return span;
+      }
+    }
+
+    class TaskCheckboxWidget extends WidgetType {
+      constructor(checked, pos) {
+        super();
+        this.checked = checked;
+        this.pos = pos;
+      }
+
+      eq(other) {
+        return other.checked === this.checked && other.pos === this.pos;
+      }
+
+      ignoreEvent() {
+        return true;
+      }
+
+      toDOM(view) {
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.className = "cm-task-checkbox";
+        input.setAttribute("aria-label", "Tarefa concluída");
+        input.checked = this.checked;
+        input.addEventListener("mousedown", (event) => event.preventDefault());
+        input.addEventListener("click", () => {
+          const pos = view.posAtDOM(input);
+          if (pos == null) return;
+          const current = view.state.doc.sliceString(pos, pos + 3);
+          view.dispatch({ changes: { from: pos, to: pos + 3, insert: current === "[ ]" ? "[x]" : "[ ]" } });
+        });
+        return input;
+      }
+    }
+
+    class CodeBlockWidget extends WidgetType {
+      constructor(info, code) {
+        super();
+        this.info = info;
+        this.code = code;
+      }
+
+      eq(other) {
+        return other.info === this.info && other.code === this.code;
+      }
+
+      ignoreEvent() {
+        return true;
+      }
+
+      toDOM(view) {
+        const pre = document.createElement("pre");
+        pre.className = "cm-code-block";
+        if (this.info) {
+          const lang = document.createElement("span");
+          lang.className = "cm-code-lang";
+          lang.textContent = this.info;
+          pre.appendChild(lang);
+        }
+        const code = document.createElement("code");
+        code.textContent = this.code;
+        pre.appendChild(code);
+        pre.addEventListener("click", () => {
+          const pos = view.posAtDOM(pre);
+          if (pos != null) {
+            view.dispatch({ selection: { anchor: pos + 1 }, scrollIntoView: true });
+            view.focus();
+          }
+        });
+        return pre;
+      }
+    }
+
+    function collectHiddenBlocks(state) {
+      const doc = state.doc;
+      const hidden = [];
+      const cursor = getTree(state).cursor();
+      const visit = () => {
+        const node = cursor.node;
+        if (node.name === "FencedCode") {
+          const from = doc.lineAt(node.from).from;
+          const to = doc.lineAt(node.to).to;
+          if (!selectionTouches(state, from, to)) {
+            let info = "";
+            let code = "";
+            for (let child = node.firstChild; child; child = child.nextSibling) {
+              if (child.name === "CodeInfo") info = doc.sliceString(child.from, child.to).trim();
+              else if (child.name === "CodeText") code += doc.sliceString(child.from, child.to);
+            }
+            hidden.push({
+              from,
+              to,
+              deco: Decoration.replace({ widget: new CodeBlockWidget(info, code), block: true }).range(from, to),
+            });
+          }
+          return;
+        }
+        if (cursor.firstChild()) {
+          do {
+            visit();
+          } while (cursor.nextSibling());
+          cursor.parent();
+        }
+      };
+      visit();
+      return hidden;
+    }
+
     function buildDecorations(state) {
       const ranges = [];
       const doc = state.doc;
+      const hiddenBlocks = collectHiddenBlocks(state);
+      const intersectsHidden = (from, to) => hiddenBlocks.some((h) => from < h.to && to > h.from);
+      const lineHidden = (pos) => hiddenBlocks.some((h) => pos >= h.from && pos <= h.to);
+      const quoteDepths = new Map();
 
       const mark = (from, to, cls) => {
-        if (from < to) ranges.push(Decoration.mark({ class: cls }).range(from, to));
+        if (from < to && !intersectsHidden(from, to)) ranges.push(Decoration.mark({ class: cls }).range(from, to));
       };
       const hide = (from, to) => {
-        if (from < to) ranges.push(Decoration.replace({}).range(from, to));
+        if (from < to && !intersectsHidden(from, to)) ranges.push(Decoration.replace({}).range(from, to));
       };
       const childrenOf = (node) => {
         const children = [];
@@ -174,7 +354,9 @@
 
       const decorateHeading = (node, level) => {
         const line = doc.lineAt(node.from);
-        ranges.push(Decoration.line({ class: `cm-heading cm-h${level}` }).range(line.from));
+        if (!lineHidden(line.from)) {
+          ranges.push(Decoration.line({ class: `cm-heading cm-h${level}` }).range(line.from));
+        }
         if (selectionTouches(state, node.from, node.to)) return false;
         for (const child of childrenOf(node)) {
           if (child.name !== "HeaderMark") continue;
@@ -231,6 +413,7 @@
 
       const decorateImage = (node) => {
         if (selectionTouches(state, node.from, node.to)) return false;
+        if (intersectsHidden(node.from, node.to)) return false;
         const children = childrenOf(node);
         const url = children.find((child) => child.name === "URL");
         if (!url) return false;
@@ -258,6 +441,67 @@
         return false;
       };
 
+      const decorateBlockquote = (node) => {
+        let depth = 0;
+        for (let n = node; n; n = n.parent) {
+          if (n.name === "Blockquote") depth++;
+        }
+        depth = Math.min(depth, 3);
+        const first = doc.lineAt(node.from).number;
+        const last = doc.lineAt(Math.max(node.from, node.to - 1)).number;
+        for (let n = first; n <= last; n++) {
+          const pos = doc.line(n).from;
+          if (lineHidden(pos)) continue;
+          quoteDepths.set(pos, Math.max(quoteDepths.get(pos) ?? 0, depth));
+        }
+      };
+
+      const decorateQuoteMark = (node) => {
+        if (intersectsHidden(node.from, node.to)) return false;
+        if (selectionTouches(state, node.from, node.to)) return false;
+        const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
+        hide(node.from, end);
+        return false;
+      };
+
+      const decorateListMark = (node) => {
+        if (intersectsHidden(node.from, node.to)) return false;
+        const item = node.parent;
+        if (!item || item.name !== "ListItem") return false;
+        const task = childrenOf(item).find((child) => child.name === "Task");
+        if (task) {
+          const marker = childrenOf(task).find((child) => child.name === "TaskMarker");
+          if (!marker) return false;
+          if (selectionTouches(state, node.from, node.to)) return false;
+          if (selectionTouches(state, marker.from, marker.to)) return false;
+          const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
+          hide(node.from, end);
+          return false;
+        }
+        if (!item.parent || item.parent.name !== "BulletList") return false;
+        if (selectionTouches(state, node.from, node.to)) return false;
+        ranges.push(Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to));
+        return false;
+      };
+
+      const decorateTaskMarker = (node) => {
+        if (intersectsHidden(node.from, node.to)) return false;
+        if (selectionTouches(state, node.from, node.to)) return false;
+        const ch = doc.sliceString(node.from + 1, node.from + 2);
+        const checked = ch === "x" || ch === "X";
+        ranges.push(
+          Decoration.replace({ widget: new TaskCheckboxWidget(checked, node.from) }).range(node.from, node.to),
+        );
+        return false;
+      };
+
+      const decorateHorizontalRule = (node) => {
+        if (intersectsHidden(node.from, node.to)) return false;
+        if (selectionTouches(state, node.from, node.to)) return false;
+        ranges.push(Decoration.replace({ widget: new HrWidget() }).range(node.from, node.to));
+        return false;
+      };
+
       const handlers = {
         ATXHeading1: (node) => decorateHeading(node, 1),
         ATXHeading2: (node) => decorateHeading(node, 2),
@@ -277,6 +521,13 @@
         SetextHeading2: () => false,
         HTMLBlock: () => false,
         HTMLTag: () => false,
+        Table: () => false,
+        FencedCode: () => false,
+        HorizontalRule: decorateHorizontalRule,
+        Blockquote: decorateBlockquote,
+        QuoteMark: decorateQuoteMark,
+        ListMark: decorateListMark,
+        TaskMarker: decorateTaskMarker,
       };
 
       const walk = (cursor) => {
@@ -292,6 +543,12 @@
       };
 
       walk(getTree(state).cursor());
+      for (const [pos, depth] of quoteDepths) {
+        if (!lineHidden(pos)) {
+          ranges.push(Decoration.line({ class: `cm-blockquote cm-blockquote-${depth}` }).range(pos));
+        }
+      }
+      for (const block of hiddenBlocks) ranges.push(block.deco);
       return Decoration.set(ranges, true);
     }
 
