@@ -101,6 +101,7 @@ test("undo de digitação restaura o documento", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
   await replaceDoc(page, "abc");
+  await page.waitForTimeout(600);
   await page.keyboard.insertText("d");
   await page.keyboard.press("Control+Z");
   await page.keyboard.press("Control+A");

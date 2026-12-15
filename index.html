@@ -99,7 +99,7 @@
       doc: "",
       parent: document.getElementById("editor"),
       extensions: [
-        history({ newGroupDelay: 0 }),
+        history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         markdown({ base: markdownLanguage, addKeymap: false, pasteURLAsLink: false }),
         EditorView.lineWrapping,
