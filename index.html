@@ -790,15 +790,16 @@
     button.addEventListener("click", async () => {
       if (copying) return;
       copying = true;
-      button.textContent = "Copiado";
       try {
         await navigator.clipboard.writeText(view.state.doc.toString());
-      } finally {
-        setTimeout(() => {
-          button.textContent = "Copiar markdown";
-          copying = false;
-        }, 1500);
+        button.textContent = "Copiado";
+      } catch {
+        button.textContent = "Não foi possível copiar";
       }
+      setTimeout(() => {
+        button.textContent = "Copiar markdown";
+        copying = false;
+      }, 1500);
     });
   </script>
 </body>

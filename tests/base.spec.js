@@ -74,6 +74,42 @@ test("botão copia o documento inteiro e alterna o rótulo", async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test("falha ao copiar mostra erro e volta ao rótulo normal", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await page.evaluate(() => {
+    window.__copyLabels = [];
+    const button = document.getElementById("copy");
+    new MutationObserver(() => window.__copyLabels.push(button.textContent)).observe(button, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: () => Promise.reject(new Error("denied")),
+      configurable: true,
+    });
+  });
+  const button = copyButton(page);
+  await button.click();
+  await expect(button).toHaveText("Não foi possível copiar");
+  expect(await page.evaluate(() => window.__copyLabels)).not.toContain("Copiado");
+  await expect(button).toHaveText("Copiar markdown", { timeout: 3000 });
+  expect(errors).toEqual([]);
+});
+
+test("colar URL não reescreve o texto", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await page.evaluate(() => navigator.clipboard.writeText("https://auto.example"));
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+V");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe("https://auto.example");
+  expect(errors).toEqual([]);
+});
+
 test("documento vazio: botão copia string vazia", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
