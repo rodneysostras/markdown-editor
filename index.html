@@ -142,6 +142,11 @@
       letter-spacing: 0.06em;
       margin-bottom: 6px;
     }
+    .cm-table-wrap { overflow-x: auto; margin: 10px 0; }
+    .cm-table { border-collapse: collapse; font-size: .95em; min-width: 50%; }
+    .cm-table th, .cm-table td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; vertical-align: top; }
+    .cm-table th { background: var(--code-bg); font-weight: 700; }
+    .cm-table td > *:first-child { margin-top: 0; }
     .cm-task-checkbox {
       vertical-align: middle;
       margin: 0 6px 2px 0;
@@ -297,12 +302,220 @@
       }
     }
 
+    function directChildren(node) {
+      const children = [];
+      for (let child = node.firstChild; child; child = child.nextSibling) children.push(child);
+      return children;
+    }
+
+    function renderInline(text) {
+      const tree = markdownLanguage.parser.parse(text);
+      const frag = document.createDocumentFragment();
+      const walkInline = (parent, node) => {
+        if (node.name === "Document" || node.name === "Paragraph") {
+          let pos = node.from;
+          for (let child = node.firstChild; child; child = child.nextSibling) {
+            if (child.from > pos) parent.appendChild(document.createTextNode(text.slice(pos, child.from)));
+            walkInline(parent, child);
+            pos = child.to;
+          }
+          if (node.to > pos) parent.appendChild(document.createTextNode(text.slice(pos, node.to)));
+          return;
+        }
+        if (node.name === "EmphasisMark" || node.name === "StrikethroughMark") return;
+        const tag = { StrongEmphasis: "strong", Emphasis: "em", Strikethrough: "del" }[node.name];
+        if (tag) {
+          const el = document.createElement(tag);
+          let pos = node.from;
+          for (let child = node.firstChild; child; child = child.nextSibling) {
+            if (child.from > pos) el.appendChild(document.createTextNode(text.slice(pos, child.from)));
+            walkInline(el, child);
+            pos = child.to;
+          }
+          if (node.to > pos) el.appendChild(document.createTextNode(text.slice(pos, node.to)));
+          parent.appendChild(el);
+          return;
+        }
+        if (node.name === "InlineCode") {
+          const code = document.createElement("code");
+          const marks = directChildren(node).filter((c) => c.name === "CodeMark");
+          code.textContent =
+            marks.length >= 2
+              ? text.slice(marks[0].to, marks[marks.length - 1].from)
+              : text.slice(node.from, node.to).replace(/^`+|`+$/g, "");
+          parent.appendChild(code);
+          return;
+        }
+        if (node.name === "Link") {
+          const marks = directChildren(node).filter((c) => c.name === "LinkMark");
+          const label = marks.length >= 2 ? text.slice(marks[0].to, marks[1].from) : "";
+          if (label) {
+            const span = document.createElement("span");
+            span.className = "cm-link";
+            span.textContent = label;
+            parent.appendChild(span);
+          } else {
+            parent.appendChild(document.createTextNode(text.slice(node.from, node.to)));
+          }
+          return;
+        }
+        if (node.name === "Image") {
+          const children = directChildren(node);
+          const marks = children.filter((c) => c.name === "LinkMark");
+          const url = children.find((c) => c.name === "URL");
+          const img = document.createElement("img");
+          img.className = "cm-image";
+          img.alt = marks.length >= 2 ? text.slice(marks[0].to, marks[1].from) : "";
+          if (url) img.src = text.slice(url.from, url.to);
+          img.loading = "lazy";
+          parent.appendChild(img);
+          return;
+        }
+        if (node.name === "Autolink") {
+          const url = directChildren(node).find((c) => c.name === "URL");
+          const span = document.createElement("span");
+          span.className = "cm-link";
+          span.textContent = url
+            ? text.slice(url.from, url.to)
+            : text.slice(node.from, node.to).replace(/^<|>$/g, "");
+          parent.appendChild(span);
+          return;
+        }
+        if (node.name === "URL") {
+          const span = document.createElement("span");
+          span.className = "cm-link";
+          span.textContent = text.slice(node.from, node.to);
+          parent.appendChild(span);
+          return;
+        }
+        parent.appendChild(document.createTextNode(text.slice(node.from, node.to)));
+      };
+      walkInline(frag, tree.topNode);
+      return frag;
+    }
+
+    function tableRowCells(doc, row, columns) {
+      const cells = new Array(columns).fill("");
+      const first = row.firstChild;
+      const leadingPipe = Boolean(first && first.name === "TableDelimiter" && first.from === row.from);
+      let delimiters = 0;
+      for (let child = row.firstChild; child; child = child.nextSibling) {
+        if (child.name === "TableDelimiter") delimiters++;
+        else if (child.name === "TableCell") {
+          const col = delimiters - (leadingPipe ? 1 : 0);
+          if (col >= 0 && col < columns) cells[col] = doc.sliceString(child.from, child.to);
+        }
+      }
+      return cells;
+    }
+
+    function tableData(doc, node) {
+      let header = null;
+      const body = [];
+      for (const child of directChildren(node)) {
+        if (child.name === "TableHeader") header = child;
+        else if (child.name === "TableRow") body.push(child);
+      }
+      if (!header) return null;
+      const parts = doc.sliceString(header.from, header.to).split("|").map((s) => s.trim());
+      if (parts[0] === "") parts.shift();
+      if (parts.length && parts[parts.length - 1] === "") parts.pop();
+      const columns = parts.length;
+      if (!columns) return null;
+      const rows = [tableRowCells(doc, header, columns), ...body.map((row) => tableRowCells(doc, row, columns))];
+      const second = doc.line(doc.lineAt(node.from).number + 1).text.replace(/^(\s*>\s*)+/, "");
+      const delimiters = second.split("|").map((s) => s.trim());
+      if (delimiters[0] === "") delimiters.shift();
+      if (delimiters.length && delimiters[delimiters.length - 1] === "") delimiters.pop();
+      const alignments = [];
+      for (let i = 0; i < columns; i++) {
+        const cell = delimiters[i] ?? "";
+        const left = cell.startsWith(":");
+        const right = cell.endsWith(":");
+        alignments.push(left && right ? "center" : right ? "right" : left ? "left" : null);
+      }
+      return { rows, alignments };
+    }
+
+    class TableWidget extends WidgetType {
+      constructor(rows, alignments) {
+        super();
+        this.rows = rows;
+        this.alignments = alignments;
+      }
+
+      eq(other) {
+        return (
+          other instanceof TableWidget &&
+          JSON.stringify(other.rows) === JSON.stringify(this.rows) &&
+          JSON.stringify(other.alignments) === JSON.stringify(this.alignments)
+        );
+      }
+
+      ignoreEvent() {
+        return true;
+      }
+
+      toDOM(view) {
+        const wrap = document.createElement("div");
+        wrap.className = "cm-table-wrap";
+        const table = document.createElement("table");
+        table.className = "cm-table";
+        const makeCell = (tag, text, index) => {
+          const cell = document.createElement(tag);
+          const align = this.alignments[index];
+          if (align) cell.style.textAlign = align;
+          cell.appendChild(renderInline(text));
+          return cell;
+        };
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+        (this.rows[0] || []).forEach((text, i) => headRow.appendChild(makeCell("th", text, i)));
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+        const tbody = document.createElement("tbody");
+        for (let r = 1; r < this.rows.length; r++) {
+          const tr = document.createElement("tr");
+          this.rows[r].forEach((text, i) => tr.appendChild(makeCell("td", text, i)));
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        wrap.addEventListener("click", () => {
+          const pos = view.posAtDOM(wrap);
+          if (pos != null) {
+            view.dispatch({ selection: { anchor: pos + 1 }, scrollIntoView: true });
+            view.focus();
+          }
+        });
+        return wrap;
+      }
+    }
+
     function collectHiddenBlocks(state) {
       const doc = state.doc;
       const hidden = [];
       const cursor = getTree(state).cursor();
       const visit = () => {
         const node = cursor.node;
+        if (node.name === "Table") {
+          const from = doc.lineAt(node.from).from;
+          const to = doc.lineAt(node.to).to;
+          if (!selectionTouches(state, from, to)) {
+            const data = tableData(doc, node);
+            if (data) {
+              hidden.push({
+                from,
+                to,
+                deco: Decoration.replace({
+                  widget: new TableWidget(data.rows, data.alignments),
+                  block: true,
+                }).range(from, to),
+              });
+            }
+          }
+          return;
+        }
         if (node.name === "FencedCode") {
           const from = doc.lineAt(node.from).from;
           const to = doc.lineAt(node.to).to;
