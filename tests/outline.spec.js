@@ -148,6 +148,7 @@ test("4. rótulos limpos e seguros", async ({ page }) => {
     "### Use `código`",
     "#### ![alt da imagem](x.png) e <https://auto.example>",
     "## Fim ##",
+    "##### [referência][ref]",
     "## <img src=x onerror=alert(1)>",
   ];
   const text = lines.join("\n");
@@ -158,6 +159,7 @@ test("4. rótulos limpos e seguros", async ({ page }) => {
     "Use código",
     "alt da imagem e https://auto.example",
     "Fim",
+    "referência",
     "<img src=x onerror=alert(1)>",
   ]);
   await expect(page.locator("#outline img")).toHaveCount(0);
@@ -482,5 +484,45 @@ test("15. item com data-pos inválido é ignorado sem erro nem mudança", async 
   await page.keyboard.press("Control+C");
   expect(await readClipboard(page)).toBe(text);
   expect(await nav.locator(".outline-item").count()).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("16. Escape dentro do índice devolve foco ao botão e status fica visível com painel aberto", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  await installDropStub(page);
+  await dropFile(page, "notas.md", "# Um\n\n## Dois");
+  const nav = outline(page);
+  const status = page.locator("#status");
+  await expect(status).toHaveText("notas.md · Salvo");
+  const left = () => status.evaluate((el) => getComputedStyle(el).left);
+  expect(await left()).toBe("52px");
+
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  await page.waitForTimeout(250);
+  expect(await left()).toBe("272px");
+  await expect(status).toBeVisible();
+  const navBox = await nav.boundingBox();
+  const statusBox = await status.boundingBox();
+  expect(statusBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+  expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(1000);
+
+  const item = nav.locator(".outline-item").first();
+  await item.focus();
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(toggle(page)).toBeFocused();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  expect(await left()).toBe("52px");
+
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  await toggle(page).click();
+  await expect(nav).toBeHidden();
+  await expect(toggle(page)).toBeFocused();
+  await expect(status).toHaveText("notas.md · Salvo");
   expect(errors).toEqual([]);
 });

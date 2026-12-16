@@ -139,6 +139,10 @@
       transition: margin-left 0.18s ease;
     }
 
+    body.outline-open #status {
+      left: 272px;
+    }
+
     body.outline-open #editor {
       margin-left: 260px;
     }
@@ -1025,11 +1029,13 @@
     }
 
     function setOutlineOpen(open) {
+      const restoreFocus = !open && outlineNav.contains(document.activeElement);
       outlineNav.classList.toggle("open", open);
       document.body.classList.toggle("outline-open", open);
       outlineNav.toggleAttribute("inert", !open);
       outlineNav.setAttribute("aria-hidden", String(!open));
       outlineToggle.setAttribute("aria-expanded", String(open));
+      if (restoreFocus) outlineToggle.focus();
     }
 
     outlineToggle.addEventListener("click", () => {
