@@ -64,6 +64,64 @@
       opacity: 1;
     }
 
+    #status {
+      position: fixed;
+      top: 8px;
+      left: 12px;
+      z-index: 10;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    #status:empty {
+      display: none;
+    }
+
+    #unsaved-dialog {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--fg);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 20px;
+      max-width: 360px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    #unsaved-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    #unsaved-dialog h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+
+    #unsaved-dialog p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    #unsaved-dialog .unsaved-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    #unsaved-dialog button {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--btn-fg);
+      cursor: pointer;
+    }
+
     .cm-editor {
       min-height: 100vh;
       background: var(--bg);
@@ -167,10 +225,19 @@
 </head>
 <body>
   <button id="copy" type="button">Copiar markdown</button>
+  <div id="status" role="status" aria-live="polite"></div>
+  <dialog id="unsaved-dialog" aria-labelledby="unsaved-title">
+    <h2 id="unsaved-title">Salvar o conteúdo atual?</h2>
+    <p>O conteúdo atual não está salvo em nenhum arquivo.</p>
+    <div class="unsaved-actions">
+      <button id="unsaved-save" type="button">Salvar</button>
+      <button id="unsaved-discard" type="button">Descartar</button>
+    </div>
+  </dialog>
   <div id="editor"></div>
   <script type="module">
     import { EditorView, keymap, WidgetType, Decoration } from "https://esm.sh/@codemirror/view@6.44.3";
-    import { StateField } from "https://esm.sh/@codemirror/state@6.7.6";
+    import { EditorState, StateField } from "https://esm.sh/@codemirror/state@6.7.6";
     import { ensureSyntaxTree, syntaxTree } from "https://esm.sh/@codemirror/language@6.13.1";
     import { history, defaultKeymap, historyKeymap } from "https://esm.sh/@codemirror/commands@6.11.2";
     import { markdown, markdownLanguage } from "https://esm.sh/@codemirror/lang-markdown@6.5.3";
@@ -771,16 +838,18 @@
       provide: (f) => EditorView.decorations.from(f),
     });
 
+    const editorExtensions = [
+      history(),
+      keymap.of([...defaultKeymap, ...historyKeymap]),
+      markdown({ base: markdownLanguage, addKeymap: false, pasteURLAsLink: false }),
+      livePreview,
+      EditorView.lineWrapping,
+    ];
+
     const view = new EditorView({
       doc: "",
       parent: document.getElementById("editor"),
-      extensions: [
-        history(),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
-        markdown({ base: markdownLanguage, addKeymap: false, pasteURLAsLink: false }),
-        livePreview,
-        EditorView.lineWrapping,
-      ],
+      extensions: editorExtensions,
     });
     view.focus();
 
@@ -801,6 +870,173 @@
         copying = false;
       }, 1500);
     });
+
+    const statusEl = document.getElementById("status");
+    const unsavedDialog = document.getElementById("unsaved-dialog");
+    let fileHandle = null;
+    let fileName = "";
+    let readOnly = false;
+    let openingFile = false;
+    let dropBusy = false;
+    let currentFileStatus = "";
+    let warningTimer = null;
+    let unsavedResolve = null;
+
+    function showStatus(text) {
+      if (warningTimer !== null) {
+        clearTimeout(warningTimer);
+        warningTimer = null;
+      }
+      statusEl.textContent = text;
+    }
+
+    function showFileStatus(state) {
+      currentFileStatus = `${fileName} · ${state}`;
+      showStatus(currentFileStatus);
+    }
+
+    function showWarning(text) {
+      showStatus(text);
+      warningTimer = setTimeout(() => {
+        warningTimer = null;
+        statusEl.textContent = currentFileStatus;
+      }, 3000);
+    }
+
+    function finishUnsaved(choice) {
+      if (!unsavedResolve) return;
+      const resolve = unsavedResolve;
+      unsavedResolve = null;
+      if (unsavedDialog.open) unsavedDialog.close();
+      resolve(choice);
+    }
+
+    document.getElementById("unsaved-save").addEventListener("click", () => finishUnsaved("save"));
+    document.getElementById("unsaved-discard").addEventListener("click", () => finishUnsaved("discard"));
+    unsavedDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      finishUnsaved("cancel");
+    });
+
+    function askUnsaved() {
+      return new Promise((resolve) => {
+        unsavedResolve = resolve;
+        unsavedDialog.showModal();
+      });
+    }
+
+    function downloadCurrent(name) {
+      const blob = new Blob([view.state.doc.toString()], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function openDroppedFile(items, files, fsa) {
+      let handle = null;
+      let name = "";
+      const handlePromises = fsa ? items.map((item) => item.getAsFileSystemHandle()) : [];
+      const handles = fsa ? await Promise.all(handlePromises) : [];
+      const count = fsa ? handles.length : files.length;
+      if (count > 1) {
+        showWarning("Solte um arquivo por vez");
+        return;
+      }
+      if (count === 0) return;
+      if (fsa) {
+        handle = handles[0];
+        if (!handle || handle.kind !== "file" || !/\.(md|markdown)$/i.test(handle.name)) {
+          showWarning("Só arquivos .md ou .markdown");
+          return;
+        }
+        name = handle.name;
+      } else {
+        if (!/\.(md|markdown)$/i.test(files[0].name)) {
+          showWarning("Só arquivos .md ou .markdown");
+          return;
+        }
+        name = files[0].name;
+      }
+
+      if (fileHandle === null && view.state.doc.length > 0) {
+        const choice = await askUnsaved();
+        if (choice === "cancel") return;
+        if (choice === "save") downloadCurrent(readOnly && fileName ? fileName : "markdown.md");
+      }
+
+      let text;
+      if (fsa) {
+        let permission;
+        try {
+          permission = await handle.queryPermission({ mode: "readwrite" });
+          if (permission !== "granted") permission = await handle.requestPermission({ mode: "readwrite" });
+        } catch {
+          permission = "denied";
+        }
+        if (permission !== "granted") {
+          showWarning("Permissão para salvar negada");
+          return;
+        }
+        try {
+          const file = await handle.getFile();
+          text = await file.text();
+        } catch {
+          showWarning("Não foi possível abrir o arquivo");
+          return;
+        }
+      } else {
+        try {
+          text = await files[0].text();
+        } catch {
+          showWarning("Não foi possível abrir o arquivo");
+          return;
+        }
+      }
+
+      fileHandle = fsa ? handle : null;
+      fileName = name;
+      readOnly = !fsa;
+      openingFile = true;
+      try {
+        view.setState(EditorState.create({ doc: text.replace(/\r\n?/g, "\n"), extensions: editorExtensions }));
+      } finally {
+        openingFile = false;
+      }
+      view.focus();
+      showFileStatus(readOnly ? "Somente leitura" : "Salvo");
+    }
+
+    window.addEventListener("dragover", (event) => {
+      if (!event.dataTransfer || ![...event.dataTransfer.types].includes("Files")) return;
+      event.preventDefault();
+    });
+
+    window.addEventListener(
+      "drop",
+      async (event) => {
+        if (!event.dataTransfer || ![...event.dataTransfer.types].includes("Files")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (dropBusy) return;
+        dropBusy = true;
+        try {
+          const items = [...event.dataTransfer.items];
+          const files = [...event.dataTransfer.files];
+          const fsa =
+            typeof DataTransferItem !== "undefined" &&
+            typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
+          await openDroppedFile(items, files, fsa);
+        } finally {
+          dropBusy = false;
+        }
+      },
+      true,
+    );
   </script>
 </body>
 </html>
