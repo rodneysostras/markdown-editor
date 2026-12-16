@@ -50,6 +50,7 @@ test("1. índice oculto por padrão", async ({ page }) => {
   await expect(nav).not.toHaveClass(/open/);
   await expect(nav).toHaveAttribute("inert", "");
   await replaceDoc(page, "# Um");
+  await expect(nav.locator(".outline-item")).toHaveCount(1);
   await expect(nav.locator(".outline-item")).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -173,20 +174,21 @@ test("5. atualização ao vivo ao digitar e desfazer", async ({ page }) => {
   await expect(nav.locator(".outline-item")).toHaveText(["Um"]);
   await page.locator(".cm-content").click();
   await page.keyboard.press("Control+End");
+  await page.waitForTimeout(650);
   await page.keyboard.insertText("\n\n## Dois");
   await expect(nav).toHaveClass(/\bopen\b/);
   await expect(nav.locator(".outline-item")).toHaveText(["Um", "Dois"]);
   const nesting = await outlineShape(page);
   expect(nesting[0].children.map((c) => c.label)).toEqual(["Dois"]);
   await page.locator(".cm-content").click();
-  await page.keyboard.press("Control+End");
-  await page.waitForTimeout(650);
   await page.keyboard.press("Control+Z");
   await expect(nav.locator(".outline-item")).toHaveText(["Um"]);
+  expect(await copyAll(page)).toBe("# Um");
   await page.locator(".cm-content").click();
   await page.keyboard.press("Control+End");
   await page.keyboard.insertText("\n\ntexto sem título");
   await expect(nav.locator(".outline-item")).toHaveText(["Um"]);
+  expect(await copyAll(page)).toBe("# Um\n\ntexto sem título");
   expect(errors).toEqual([]);
 });
 
@@ -210,7 +212,7 @@ test("6. alterna vazio e títulos", async ({ page }) => {
 test("7. cercas de código e Setext ficam fora", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
-  const text = ["```", "# não é título", "```", "Título", "===", "# Real"].join("\n");
+  const text = ["```", "# não é título", "```", "Título", "===", "##   ", "###", "# Real"].join("\n");
   await replaceDoc(page, text);
   await toggle(page).click();
   await expect(page.locator("#outline .outline-item")).toHaveText(["Real"]);
@@ -255,5 +257,86 @@ test("9. Escape não interfere no diálogo de conteúdo não salvo", async ({ pa
   await page.keyboard.press("Escape");
   await expect(nav).toBeHidden();
   await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("10. layout empurra o conteúdo em janela larga", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\nTexto curto.");
+  await page.keyboard.press("Control+End");
+  const content = page.locator(".cm-content");
+  const nav = outline(page);
+  const settle = () => page.waitForTimeout(300);
+  const centerX = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.x + box.width / 2;
+  };
+
+  await expect(nav).toBeHidden();
+  let box = await content.boundingBox();
+  expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
+
+  await toggle(page).click();
+  await settle();
+  await expect(nav).toBeVisible();
+  const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.x + navBox.width - 260)).toBeLessThanOrEqual(2);
+  box = await content.boundingBox();
+  expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 850)).toBeLessThanOrEqual(2);
+  expect(box.x).toBeGreaterThanOrEqual(260);
+  const editorBox = await page.locator("#editor").boundingBox();
+  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).marginLeft)).toBe("260px");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await toggle(page).click();
+  await settle();
+  await expect(nav).toBeHidden();
+  expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
+  expect(errors).toEqual([]);
+});
+
+test("11. layout divide o espaço em janela estreita", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 760, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\nTexto curto.");
+  await page.keyboard.press("Control+End");
+  const content = page.locator(".cm-content");
+  const nav = outline(page);
+  const settle = () => page.waitForTimeout(300);
+  const centerX = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.x + box.width / 2;
+  };
+
+  let box = await content.boundingBox();
+  expect(Math.abs(box.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
+
+  await toggle(page).click();
+  await settle();
+  await expect(nav).toBeVisible();
+  const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.x + navBox.width - 260)).toBeLessThanOrEqual(2);
+  box = await content.boundingBox();
+  expect(Math.abs(box.width - 500)).toBeLessThanOrEqual(3);
+  expect(box.x).toBeGreaterThanOrEqual(260);
+  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
+  expect(box.x + box.width).toBeLessThanOrEqual(760);
+  expect(Math.abs(await centerX(content) - 510)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await toggle(page).click();
+  await settle();
+  await expect(nav).toBeHidden();
+  box = await content.boundingBox();
+  expect(Math.abs(box.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });

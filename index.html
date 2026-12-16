@@ -40,6 +40,7 @@
     html, body {
       margin: 0;
       min-height: 100%;
+      overflow-x: hidden;
       background: var(--bg);
       color: var(--fg);
     }
@@ -130,8 +131,16 @@
     #outline.open {
       transform: translateX(0);
       visibility: visible;
-      box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
       transition: transform 0.18s ease, visibility 0s;
+    }
+
+    #editor {
+      margin-left: 0;
+      transition: margin-left 0.18s ease;
+    }
+
+    body.outline-open #editor {
+      margin-left: 260px;
     }
 
     .outline-tree {
@@ -1015,6 +1024,7 @@
 
     function setOutlineOpen(open) {
       outlineNav.classList.toggle("open", open);
+      document.body.classList.toggle("outline-open", open);
       outlineNav.toggleAttribute("inert", !open);
       outlineNav.setAttribute("aria-hidden", String(!open));
       outlineToggle.setAttribute("aria-expanded", String(open));
