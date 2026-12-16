@@ -385,12 +385,24 @@
   <div id="editor"></div>
   <script type="module">
     import { EditorView, keymap, WidgetType, Decoration } from "https://esm.sh/@codemirror/view@6.44.3";
-    import { EditorState, StateField } from "https://esm.sh/@codemirror/state@6.7.6";
+    import { EditorState, StateField, StateEffect } from "https://esm.sh/@codemirror/state@6.7.6";
     import { ensureSyntaxTree, syntaxTree } from "https://esm.sh/@codemirror/language@6.13.1";
     import { history, defaultKeymap, historyKeymap } from "https://esm.sh/@codemirror/commands@6.11.2";
     import { markdown, markdownLanguage } from "https://esm.sh/@codemirror/lang-markdown@6.5.3";
 
-    function selectionTouches(state, from, to) {
+    const setEditorFocused = StateEffect.define();
+    const editorFocused = StateField.define({
+      create: () => true,
+      update: (value, tr) => {
+        for (const effect of tr.effects) {
+          if (effect.is(setEditorFocused)) return effect.value;
+        }
+        return value;
+      },
+    });
+
+    function selectionTouches(state, from, to, focused = true) {
+      if (!focused) return false;
       for (const r of state.selection.ranges) {
         if (r.from <= to && r.to >= from) return true;
       }
@@ -710,13 +722,14 @@
     function collectHiddenBlocks(state) {
       const doc = state.doc;
       const hidden = [];
+      const focused = state.field(editorFocused, false) ?? true;
       const cursor = getTree(state).cursor();
       const visit = () => {
         const node = cursor.node;
         if (node.name === "Table") {
           const from = doc.lineAt(node.from).from;
           const to = doc.lineAt(node.to).to;
-          if (!selectionTouches(state, from, to)) {
+          if (!selectionTouches(state, from, to, focused)) {
             const data = tableData(doc, node);
             if (data) {
               hidden.push({
@@ -734,7 +747,7 @@
         if (node.name === "FencedCode") {
           const from = doc.lineAt(node.from).from;
           const to = doc.lineAt(node.to).to;
-          if (!selectionTouches(state, from, to)) {
+          if (!selectionTouches(state, from, to, focused)) {
             let info = "";
             let code = "";
             for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -763,6 +776,8 @@
     function buildDecorations(state) {
       const ranges = [];
       const doc = state.doc;
+      const focused = state.field(editorFocused, false) ?? true;
+      const touches = (from, to) => selectionTouches(state, from, to, focused);
       const hiddenBlocks = collectHiddenBlocks(state);
       const intersectsHidden = (from, to) => hiddenBlocks.some((h) => from < h.to && to > h.from);
       const lineHidden = (pos) => hiddenBlocks.some((h) => pos >= h.from && pos <= h.to);
@@ -785,7 +800,7 @@
         if (!lineHidden(line.from)) {
           ranges.push(Decoration.line({ class: `cm-heading cm-h${level}` }).range(line.from));
         }
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         for (const child of childrenOf(node)) {
           if (child.name !== "HeaderMark") continue;
           const end = doc.sliceString(child.to, child.to + 1) === " " ? child.to + 1 : child.to;
@@ -794,7 +809,7 @@
       };
 
       const decorateDelimited = (node, cls, markName) => {
-        if (selectionTouches(state, node.from, node.to)) {
+        if (touches(node.from, node.to)) {
           mark(node.from, node.to, cls);
           return false;
         }
@@ -808,7 +823,7 @@
       };
 
       const decorateInlineCode = (node) => {
-        if (selectionTouches(state, node.from, node.to)) {
+        if (touches(node.from, node.to)) {
           mark(node.from, node.to, "cm-inline-code");
           return false;
         }
@@ -820,7 +835,7 @@
       };
 
       const decorateLink = (node) => {
-        if (selectionTouches(state, node.from, node.to)) {
+        if (touches(node.from, node.to)) {
           mark(node.from, node.to, "cm-link");
           return false;
         }
@@ -840,7 +855,7 @@
       };
 
       const decorateImage = (node) => {
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         if (intersectsHidden(node.from, node.to)) return false;
         const children = childrenOf(node);
         const url = children.find((child) => child.name === "URL");
@@ -853,7 +868,7 @@
       };
 
       const decorateAutolink = (node) => {
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         const children = childrenOf(node);
         const url = children.find((child) => child.name === "URL");
         const marks = children.filter((child) => child.name === "LinkMark");
@@ -886,7 +901,7 @@
 
       const decorateQuoteMark = (node) => {
         if (intersectsHidden(node.from, node.to)) return false;
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
         hide(node.from, end);
         return false;
@@ -900,21 +915,21 @@
         if (task) {
           const marker = childrenOf(task).find((child) => child.name === "TaskMarker");
           if (!marker) return false;
-          if (selectionTouches(state, node.from, node.to)) return false;
-          if (selectionTouches(state, marker.from, marker.to)) return false;
+          if (touches(node.from, node.to)) return false;
+          if (touches(marker.from, marker.to)) return false;
           const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
           hide(node.from, end);
           return false;
         }
         if (!item.parent || item.parent.name !== "BulletList") return false;
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         ranges.push(Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to));
         return false;
       };
 
       const decorateTaskMarker = (node) => {
         if (intersectsHidden(node.from, node.to)) return false;
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         const ch = doc.sliceString(node.from + 1, node.from + 2);
         const checked = ch === "x" || ch === "X";
         ranges.push(
@@ -925,7 +940,7 @@
 
       const decorateHorizontalRule = (node) => {
         if (intersectsHidden(node.from, node.to)) return false;
-        if (selectionTouches(state, node.from, node.to)) return false;
+        if (touches(node.from, node.to)) return false;
         ranges.push(Decoration.replace({ widget: new HrWidget() }).range(node.from, node.to));
         return false;
       };
@@ -982,7 +997,10 @@
 
     const livePreview = StateField.define({
       create: (state) => buildDecorations(state),
-      update: (decorations, tr) => (tr.docChanged || tr.selection ? buildDecorations(tr.state) : decorations),
+      update: (decorations, tr) =>
+        tr.docChanged || tr.selection || tr.startState.field(editorFocused, false) !== tr.state.field(editorFocused, false)
+          ? buildDecorations(tr.state)
+          : decorations,
       provide: (f) => EditorView.decorations.from(f),
     });
 
@@ -1081,7 +1099,6 @@
       const pos = Number(item.dataset.pos);
       if (!Number.isFinite(pos) || pos < 0 || pos > view.state.doc.length) return;
       const line = view.state.doc.lineAt(Math.trunc(pos));
-      view.focus();
       view.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: "start" }) });
     });
 
@@ -1095,6 +1112,15 @@
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       markdown({ base: markdownLanguage, addKeymap: false, pasteURLAsLink: false }),
+      editorFocused,
+      EditorView.domEventHandlers({
+        focus: (_event, view) => {
+          if (!view.state.field(editorFocused)) view.dispatch({ effects: setEditorFocused.of(true) });
+        },
+        blur: (_event, view) => {
+          if (view.state.field(editorFocused)) view.dispatch({ effects: setEditorFocused.of(false) });
+        },
+      }),
       livePreview,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {

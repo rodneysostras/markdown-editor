@@ -392,10 +392,19 @@ test("12. clicar num título rola sem mover o cursor", async ({ page }) => {
   expect(targetBox.y - scrollerBox.y).toBeGreaterThanOrEqual(-10);
   expect(targetBox.y - scrollerBox.y).toBeLessThanOrEqual(140);
   await expect(nav).toHaveClass(/\bopen\b/);
-  expect(await page.evaluate(() => Boolean(document.activeElement.closest(".cm-editor")))).toBe(true);
-  await expect(target).toBeVisible();
+  const item = nav.getByRole("button", { name: "Alvo", exact: true });
+  await expect(item).toBeFocused();
+  expect(await page.evaluate(() => Boolean(document.activeElement.closest(".cm-editor")))).toBe(false);
+  const rendered = await page.locator(".cm-line").allTextContents();
+  expect(rendered.some((line) => /^#{1,6} /.test(line))).toBe(false);
   expect(await target.textContent()).toBe("Alvo");
 
+  const copyButton = page.locator("#copy");
+  await copyButton.click();
+  await expect(copyButton).toHaveText("Copiado");
+  await expect.poll(() => readClipboard(page)).toBe(text);
+
+  await page.locator(".cm-content").focus();
   await page.keyboard.insertText("Z");
   await page.keyboard.press("Control+A");
   await page.keyboard.press("Control+C");
@@ -424,7 +433,8 @@ test("13. clicar em título aninhado H3 rola até ele e preserva a cópia exata"
   await expect(nav).toHaveClass(/\bopen\b/);
   const sc = scroller(page);
 
-  await nav.getByRole("button", { name: "Fundo", exact: true }).click();
+  const item = nav.getByRole("button", { name: "Fundo", exact: true });
+  await item.click();
   await expect.poll(() => sc.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   const target = headingLine(page, "Fundo");
   await expect(target).toBeVisible();
@@ -434,11 +444,22 @@ test("13. clicar em título aninhado H3 rola até ele e preserva a cópia exata"
   expect(targetBox.y - scrollerBox.y).toBeGreaterThanOrEqual(-10);
   expect(targetBox.y - scrollerBox.y).toBeLessThanOrEqual(140);
   await expect(nav).toHaveClass(/\bopen\b/);
+  await expect(item).toBeFocused();
+  expect(await page.evaluate(() => Boolean(document.activeElement.closest(".cm-editor")))).toBe(false);
+  const rendered = await page.locator(".cm-line").allTextContents();
+  expect(rendered.some((line) => /^#{1,6} /.test(line))).toBe(false);
 
+  const copyButton = page.locator("#copy");
+  await copyButton.click();
+  await expect(copyButton).toHaveText("Copiado");
+  await expect.poll(() => readClipboard(page)).toBe(text);
+  await expect(nav).toHaveClass(/\bopen\b/);
+
+  await page.locator(".cm-content").focus();
+  await page.keyboard.insertText("Z");
   await page.keyboard.press("Control+A");
   await page.keyboard.press("Control+C");
-  expect(await readClipboard(page)).toBe(text);
-  await expect(nav).toHaveClass(/\bopen\b/);
+  expect(await readClipboard(page)).toBe(`${text}Z`);
   await page.keyboard.press("Escape");
   await expect(nav).toBeHidden();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
@@ -510,6 +531,9 @@ test("16. Escape dentro do índice devolve foco ao botão e status fica visível
   await page.waitForTimeout(350);
   expect(await left()).toBe("312px");
   await expect(status).toBeVisible();
+  const rendered = await page.locator(".cm-line").allTextContents();
+  expect(rendered.some((text) => /^#{1,6} /.test(text))).toBe(false);
+  expect(await headingLine(page, "Um").textContent()).toBe("Um");
   const navBox = await nav.boundingBox();
   const statusBox = await status.boundingBox();
   expect(statusBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
@@ -521,6 +545,8 @@ test("16. Escape dentro do índice devolve foco ao botão e status fica visível
   const item = nav.locator(".outline-item").first();
   await item.focus();
   await expect(item).toBeFocused();
+  expect(await page.evaluate(() => Boolean(document.activeElement.closest(".cm-editor")))).toBe(false);
+  await expect(headingLine(page, "Um")).toHaveText("Um");
   await page.keyboard.press("Escape");
   await expect(nav).toBeHidden();
   await expect(toggle(page)).toBeFocused();
@@ -690,5 +716,191 @@ test("19. títulos longos quebram linhas no sidebar sem overflow horizontal", as
   expect(lastBox.y).toBeGreaterThanOrEqual(0);
   expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+const renderedText = async (page) => (await page.locator(".cm-line").allTextContents()).join("\n");
+
+test("20. perder foco limpa o live preview e refocar restaura a fonte da unidade ativa", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  const text = ["# Título", "", "**forte** texto", "", "```js", "const x = 1;", "```", "", "paragrafo final"].join("\n");
+  await replaceDoc(page, text);
+  const content = page.locator(".cm-content");
+  const nav = outline(page);
+
+  await content.focus();
+  await page.keyboard.press("Control+Home");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("# Título");
+  expect(await renderedText(page)).toContain("forte texto");
+  expect(await renderedText(page)).not.toContain("**forte**");
+  await expect(page.locator("pre.cm-code-block")).toHaveCount(1);
+  expect(await renderedText(page)).not.toContain("```");
+
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  expect(await page.evaluate(() => Boolean(document.activeElement.closest(".cm-editor")))).toBe(false);
+  const clean = await renderedText(page);
+  expect(clean).not.toContain("# Título");
+  expect(clean).not.toContain("**forte**");
+  expect(clean).not.toContain("`");
+  const heading = page.locator(".cm-line.cm-heading");
+  await expect(heading).toHaveCount(1);
+  await expect(heading).toHaveText("Título");
+  await expect(page.locator("pre.cm-code-block")).toHaveCount(1);
+
+  const copyButton = page.locator("#copy");
+  await copyButton.click();
+  await expect(copyButton).toHaveText("Copiado");
+  await expect.poll(() => readClipboard(page)).toBe(text);
+  await expect(copyButton).toHaveText("Copiar markdown", { timeout: 3000 });
+
+  await content.click();
+  await page.keyboard.press("Control+Home");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("# Título");
+  expect(await renderedText(page)).toContain("forte texto");
+  expect(await renderedText(page)).not.toContain("**forte**");
+
+  await copyButton.click();
+  await expect(copyButton).toHaveText("Copiado");
+  await expect.poll(() => readClipboard(page)).toBe(text);
+  const afterCopy = await renderedText(page);
+  expect(afterCopy).not.toContain("# Título");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("Título");
+  await expect(copyButton).toHaveText("Copiar markdown", { timeout: 3000 });
+  expect(errors).toEqual([]);
+});
+
+test("21. clique no índice mantém foco no sidebar e preview limpo; Escape devolve ao ícone", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  const parts = [
+    "# Começo",
+    ...filler("Linha longa de enchimento número", 30),
+    "## Alvo",
+    ...filler("Parágrafo depois do alvo número", 10),
+    "parágrafo final",
+  ];
+  const text = parts.join("\n\n");
+  await replaceDoc(page, text);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav).toBeVisible();
+  await expect(nav).toHaveClass(/\bopen\b/);
+  expect(await renderedText(page)).not.toContain("# Começo");
+
+  const item = nav.getByRole("button", { name: "Alvo", exact: true });
+  await item.click();
+  await expect(nav).toHaveClass(/\bopen\b/);
+  await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const target = headingLine(page, "Alvo");
+  await expect(target).toBeVisible();
+  expect(await target.textContent()).toBe("Alvo");
+  const active = await page.evaluate(() => {
+    const el = document.activeElement;
+    return {
+      isItem: Boolean(el && el.classList.contains("outline-item")),
+      inEditor: Boolean(el && el.closest(".cm-editor")),
+    };
+  });
+  expect(active).toEqual({ isItem: true, inEditor: false });
+  const cleanAfter = await renderedText(page);
+  expect(cleanAfter).not.toContain("# Começo");
+  expect(cleanAfter).not.toContain("## Alvo");
+
+  const copyButton = page.locator("#copy");
+  await copyButton.click();
+  await expect(copyButton).toHaveText("Copiado");
+  await expect.poll(() => readClipboard(page)).toBe(text);
+
+  await item.focus();
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(toggle(page)).toBeFocused();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  expect(errors).toEqual([]);
+});
+
+test("22. diálogo tira foco do conteúdo e limpa o preview por trás", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  await installDropStub(page);
+  const text = "# Nota\n\n**forte**";
+  await replaceDoc(page, text);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Control+Home");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("# Nota");
+
+  await dropFile(page, "notas.md", "# Outro\n\nconteúdo");
+  const dialog = page.locator("#unsaved-dialog");
+  await expect(dialog).toBeVisible();
+  const blocked = await renderedText(page);
+  expect(blocked).not.toContain("#");
+  expect(blocked).not.toContain("**");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("Nota");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const copyButton = page.locator("#copy");
+  await copyButton.click();
+  await expect(copyButton).toHaveText("Copiado");
+  await expect.poll(() => readClipboard(page)).toBe(text);
+  expect(errors).toEqual([]);
+});
+
+test("23. refocar o conteúdo restaura a revelação da unidade ativa", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  const text = "# Um\n\n**negrito**";
+  await replaceDoc(page, text);
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav).toBeVisible();
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("Um");
+  const clean = await renderedText(page);
+  expect(clean).not.toContain("#");
+  expect(clean).not.toContain("**");
+
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+Home");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("# Um");
+  const otherLine = page.locator(".cm-line").filter({ hasText: /^negrito$/ });
+  await expect(otherLine).toHaveCount(1);
+  await expect(otherLine.locator(".cm-strong")).toHaveText("negrito");
+
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe(text);
+  expect(errors).toEqual([]);
+});
+
+test("24. foco após abrir arquivo por drop revela a unidade ativa e desfocar limpa", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  await installDropStub(page);
+  const text = "# Nota\n\n**forte**";
+  await dropFile(page, "notas.md", text);
+  await expect(page.locator("#status")).toHaveText("notas.md · Salvo");
+  await page.keyboard.press("Control+Home");
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("# Nota");
+  await expect(page.locator(".cm-line").filter({ hasText: /^forte$/ })).toHaveCount(1);
+
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav).toBeVisible();
+  await expect(page.locator(".cm-line.cm-heading")).toHaveText("Nota");
+  const clean = await renderedText(page);
+  expect(clean).not.toContain("# Nota");
+  expect(clean).not.toContain("**forte**");
+  await toggle(page).click();
+  await expect(nav).toBeHidden();
   expect(errors).toEqual([]);
 });
