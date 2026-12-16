@@ -259,3 +259,46 @@ test("10. cópia após salvar devolve o markdown exato escrito", async ({ page }
   expect(await copyAll(page)).toBe(expected);
   expect(errors).toEqual([]);
 });
+
+test("11. flush com arquivo somente leitura não grava, não muda status e não trava a página", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await disableFsa(page);
+  await dropFile(page, "nota.md", "# RO");
+  await expect(status(page)).toHaveText("nota.md · Somente leitura");
+  await focusEnd(page);
+  await page.keyboard.insertText("x");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      value: "hidden",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  expect(await page.evaluate(() => 1)).toBe(1);
+  expect(await page.evaluate(() => window.__writes)).toEqual([]);
+  await expect(status(page)).toHaveText("nota.md · Somente leitura");
+  expect(errors).toEqual([]);
+});
+
+test("12. flush sem arquivo vinculado não grava, não abre diálogo e não trava a página", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await page.keyboard.insertText("rascunho");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      value: "hidden",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  expect(await page.evaluate(() => 1)).toBe(1);
+  expect(await page.evaluate(() => window.__writes)).toEqual([]);
+  await expect(status(page)).toHaveText("");
+  await expect(dialog(page)).toBeHidden();
+  expect(errors).toEqual([]);
+});

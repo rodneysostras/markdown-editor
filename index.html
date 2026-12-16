@@ -974,12 +974,13 @@
     }
 
     async function flushSave() {
+      if (!fileHandle || readOnly) return false;
       if (saveTimer !== null) {
         cancelSaveTimer();
         saveDirty = true;
       }
       const isSaved = () => view.state.doc.toString() === lastSavedText && !lastWriteFailed;
-      while (saveDirty || writeLoop !== null || !isSaved() || saveTimer !== null) {
+      while (fileHandle && (saveDirty || writeLoop !== null || !isSaved() || saveTimer !== null)) {
         if (writeLoop) {
           await writeLoop;
         } else {
