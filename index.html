@@ -844,6 +844,9 @@
       markdown({ base: markdownLanguage, addKeymap: false, pasteURLAsLink: false }),
       livePreview,
       EditorView.lineWrapping,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged && !openingFile && fileHandle) scheduleSave();
+      }),
     ];
 
     const view = new EditorView({
@@ -881,6 +884,12 @@
     let currentFileStatus = "";
     let warningTimer = null;
     let unsavedResolve = null;
+    let lastSavedText = "";
+    let lastWriteFailed = false;
+    let saveTimer = null;
+    let saveToken = 0;
+    let saveDirty = false;
+    let writeLoop = null;
 
     function showStatus(text) {
       if (warningTimer !== null) {
@@ -902,6 +911,95 @@
         statusEl.textContent = currentFileStatus;
       }, 3000);
     }
+
+    function cancelSaveTimer() {
+      if (saveTimer !== null) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      saveToken++;
+    }
+
+    function scheduleSave() {
+      if (!fileHandle || readOnly) return;
+      showFileStatus("Salvando…");
+      cancelSaveTimer();
+      const token = saveToken;
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        if (token !== saveToken) return;
+        saveDirty = true;
+        void runWrites();
+      }, 500);
+    }
+
+    function runWrites() {
+      if (writeLoop) return writeLoop;
+      const loop = (async () => {
+        while (saveDirty && fileHandle) {
+          saveDirty = false;
+          const handle = fileHandle;
+          const text = view.state.doc.toString();
+          let w = null;
+          try {
+            w = await handle.createWritable();
+            await w.write(text);
+            await w.close();
+          } catch {
+            if (w) {
+              try {
+                await w.abort?.();
+              } catch {}
+            }
+            if (handle !== fileHandle) continue;
+            lastWriteFailed = true;
+            saveDirty = false;
+            showFileStatus("Falha ao salvar");
+            break;
+          }
+          if (handle !== fileHandle) continue;
+          lastSavedText = text;
+          lastWriteFailed = false;
+          if (saveDirty || saveTimer !== null || view.state.doc.toString() !== text) {
+            showFileStatus("Salvando…");
+          } else {
+            showFileStatus("Salvo");
+          }
+        }
+      })();
+      writeLoop = loop.finally(() => {
+        writeLoop = null;
+      });
+      return writeLoop;
+    }
+
+    async function flushSave() {
+      if (saveTimer !== null) {
+        cancelSaveTimer();
+        saveDirty = true;
+      }
+      const isSaved = () => view.state.doc.toString() === lastSavedText && !lastWriteFailed;
+      while (saveDirty || writeLoop !== null || !isSaved() || saveTimer !== null) {
+        if (writeLoop) {
+          await writeLoop;
+        } else {
+          if (lastWriteFailed && !saveDirty && saveTimer === null) break;
+          await runWrites();
+        }
+        if (saveTimer !== null) {
+          cancelSaveTimer();
+          saveDirty = true;
+        }
+      }
+      return isSaved();
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") void flushSave();
+    });
+    window.addEventListener("pagehide", () => {
+      void flushSave();
+    });
 
     function finishUnsaved(choice) {
       if (!unsavedResolve) return;
@@ -969,6 +1067,11 @@
         if (choice === "save") downloadCurrent(readOnly && fileName ? fileName : "markdown.md");
       }
 
+      if (fileHandle !== null) {
+        const ok = await flushSave();
+        if (!ok) return;
+      }
+
       let text;
       if (fsa) {
         let permission;
@@ -998,15 +1101,20 @@
         }
       }
 
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
       fileHandle = fsa ? handle : null;
       fileName = name;
       readOnly = !fsa;
+      const doc = text.replace(/\r\n?/g, "\n");
       openingFile = true;
       try {
-        view.setState(EditorState.create({ doc: text.replace(/\r\n?/g, "\n"), extensions: editorExtensions }));
+        view.setState(EditorState.create({ doc, extensions: editorExtensions }));
       } finally {
         openingFile = false;
       }
+      lastSavedText = doc;
       view.focus();
       showFileStatus(readOnly ? "Somente leitura" : "Salvo");
     }
