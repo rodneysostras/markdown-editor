@@ -136,6 +136,33 @@ test("5. Ctrl+S após falha mostra erro, mantém doc e próxima tentativa salva"
   expect(errors).toEqual([]);
 });
 
+test("5b. Ctrl+S após reverter documento para conteúdo salvo limpa falha antiga", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await openLinked(page, "notas.md", "base");
+  await page.evaluate(() => {
+    window.__failWrites = true;
+  });
+  await focusEnd(page);
+  await page.keyboard.insertText("x");
+  await page.keyboard.press("Control+S");
+  await expect(status(page)).toHaveText("notas.md · Falha ao salvar", { timeout: 3000 });
+  await focusEnd(page);
+  await page.keyboard.press("Control+Z");
+  await expect(status(page)).toHaveText("notas.md · Salvando…");
+  await expect(status(page)).toHaveText("notas.md · Falha ao salvar", { timeout: 3000 });
+  expect(await page.evaluate(() => window.__writes)).toEqual([]);
+  await page.evaluate(() => {
+    window.__failWrites = false;
+  });
+  await page.keyboard.press("Control+S");
+  await expect(status(page)).toHaveText("notas.md · Salvo", { timeout: 3000 });
+  expect(await copyAll(page)).toBe("base");
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.__writes)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("6. Ctrl+S sem vínculo baixa markdown.md com feedback temporário", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
@@ -150,6 +177,7 @@ test("6. Ctrl+S sem vínculo baixa markdown.md com feedback temporário", async 
   await expect(status(page)).not.toHaveText(/· Salvo/);
   await expect(status(page)).toHaveText("", { timeout: 4000 });
   await expect(status(page)).toBeHidden();
+  await page.locator(".cm-content").click();
   const secondDownload = page.waitForEvent("download", { timeout: 3000 });
   await page.keyboard.press("Control+S");
   const again = await secondDownload;

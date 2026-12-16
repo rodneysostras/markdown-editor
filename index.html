@@ -1313,6 +1313,15 @@
           });
         }
         await savingPromise;
+        if (
+          view.state.doc.toString() === lastSavedText &&
+          writeLoop === null &&
+          !saveDirty &&
+          saveTimer === null
+        ) {
+          lastWriteFailed = false;
+          showFileStatus("Salvo");
+        }
         return;
       }
       downloadCurrent(readOnly && fileName ? fileName : "markdown.md");
