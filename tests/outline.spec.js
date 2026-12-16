@@ -1,0 +1,259 @@
+import { test, expect } from "@playwright/test";
+import { openEditor, replaceDoc, readClipboard, installDropStub, dropFile } from "./helpers.js";
+
+function collectErrors(page) {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  return errors;
+}
+
+const toggle = (page) => page.getByRole("button", { name: "Índice" });
+const outline = (page) => page.locator("#outline");
+
+async function copyAll(page) {
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  return readClipboard(page);
+}
+
+async function outlineShape(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector("#outline > ul.outline-tree");
+    if (!root) return null;
+    const shape = (ul) =>
+      [...ul.children].map((li) => {
+        const button = li.querySelector(":scope > button.outline-item");
+        const nested = li.querySelector(":scope > ul.outline-tree");
+        return {
+          label: button ? button.textContent : null,
+          pos: button ? button.dataset.pos : null,
+          children: nested ? shape(nested) : [],
+        };
+      });
+    return shape(root);
+  });
+}
+
+test("1. índice oculto por padrão", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await expect(toggle(page)).toBeVisible();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle(page)).toHaveAttribute("aria-controls", "outline");
+  const nav = outline(page);
+  await expect(nav).toBeAttached();
+  await expect(nav).toHaveAttribute("aria-hidden", "true");
+  await expect(nav).not.toHaveClass(/open/);
+  await expect(nav).toHaveAttribute("inert", "");
+  await replaceDoc(page, "# Um");
+  await expect(nav.locator(".outline-item")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("2. abrir/fechar e Escape", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n## Dois");
+  const nav = outline(page);
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  await expect(nav).toHaveClass(/\bopen\b/);
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(nav).toHaveAttribute("aria-hidden", "false");
+  await expect(nav).not.toHaveAttribute("inert", /.*/);
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(nav).toHaveAttribute("inert", "");
+  await expect(nav).toHaveAttribute("aria-hidden", "true");
+  await expect(nav).not.toHaveClass(/\bopen\b/);
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  await expect(nav).toHaveClass(/\bopen\b/);
+  expect(errors).toEqual([]);
+});
+
+test("3. hierarquia da árvore de títulos", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const lines = [
+    "# Um",
+    "## Dois",
+    "### Três",
+    "## Outro",
+    "# Novo",
+    "### Neto",
+    "## Outro 2",
+  ];
+  const text = lines.join("\n");
+  await replaceDoc(page, text);
+  await toggle(page).click();
+  const shape = await outlineShape(page);
+  expect(shape).toEqual([
+    {
+      label: "Um",
+      pos: String(text.indexOf("# Um")),
+      children: [
+        {
+          label: "Dois",
+          pos: String(text.indexOf("## Dois")),
+          children: [{ label: "Três", pos: String(text.indexOf("### Três")), children: [] }],
+        },
+        {
+          label: "Outro",
+          pos: String(text.indexOf("## Outro")),
+          children: [],
+        },
+      ],
+    },
+    {
+      label: "Novo",
+      pos: String(text.indexOf("# Novo")),
+      children: [
+        { label: "Neto", pos: String(text.indexOf("### Neto")), children: [] },
+        { label: "Outro 2", pos: String(text.indexOf("## Outro 2")), children: [] },
+      ],
+    },
+  ]);
+  const positions = await page
+    .locator("#outline button.outline-item")
+    .evaluateAll((buttons) => buttons.map((b) => Number(b.dataset.pos)));
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  expect(positions[0]).toBe(0);
+  const rootClass = await page.locator("#outline > ul").getAttribute("class");
+  expect(rootClass).toBe("outline-tree");
+  expect(errors).toEqual([]);
+});
+
+test("4. rótulos limpos e seguros", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.route("**/x.png", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    }),
+  );
+  await openEditor(page);
+  const lines = [
+    "## **Negrito** e [link](https://x.com) ~~riscado~~",
+    "### Use `código`",
+    "#### ![alt da imagem](x.png) e <https://auto.example>",
+    "## Fim ##",
+    "## <img src=x onerror=alert(1)>",
+  ];
+  const text = lines.join("\n");
+  await replaceDoc(page, text);
+  await toggle(page).click();
+  await expect(page.locator("#outline .outline-item")).toHaveText([
+    "Negrito e link riscado",
+    "Use código",
+    "alt da imagem e https://auto.example",
+    "Fim",
+    "<img src=x onerror=alert(1)>",
+  ]);
+  await expect(page.locator("#outline img")).toHaveCount(0);
+  expect(await copyAll(page)).toBe(text);
+  expect(errors).toEqual([]);
+});
+
+test("5. atualização ao vivo ao digitar e desfazer", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await replaceDoc(page, "# Um");
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav.locator(".outline-item")).toHaveText(["Um"]);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("\n\n## Dois");
+  await expect(nav).toHaveClass(/\bopen\b/);
+  await expect(nav.locator(".outline-item")).toHaveText(["Um", "Dois"]);
+  const nesting = await outlineShape(page);
+  expect(nesting[0].children.map((c) => c.label)).toEqual(["Dois"]);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.waitForTimeout(650);
+  await page.keyboard.press("Control+Z");
+  await expect(nav.locator(".outline-item")).toHaveText(["Um"]);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("\n\ntexto sem título");
+  await expect(nav.locator(".outline-item")).toHaveText(["Um"]);
+  expect(errors).toEqual([]);
+});
+
+test("6. alterna vazio e títulos", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const nav = outline(page);
+  await toggle(page).click();
+  await expect(nav.locator(".outline-empty")).toHaveText("Sem títulos");
+  await expect(nav.locator(".outline-item")).toHaveCount(0);
+  await toggle(page).click();
+  await expect(nav).toBeHidden();
+  await page.locator(".cm-content").click();
+  await replaceDoc(page, "# Voltou");
+  await toggle(page).click();
+  await expect(nav.locator(".outline-item")).toHaveText(["Voltou"]);
+  await expect(nav.locator(".outline-empty")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("7. cercas de código e Setext ficam fora", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const text = ["```", "# não é título", "```", "Título", "===", "# Real"].join("\n");
+  await replaceDoc(page, text);
+  await toggle(page).click();
+  await expect(page.locator("#outline .outline-item")).toHaveText(["Real"]);
+  expect(errors).toEqual([]);
+});
+
+test("8. abertura por arquivo atualiza o índice", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  const nav = outline(page);
+  await toggle(page).click();
+  await expect(nav.locator(".outline-empty")).toHaveText("Sem títulos");
+  await dropFile(page, "notas.md", "# Abrir\n\n## Sub");
+  await expect(page.locator("#status")).toHaveText("notas.md · Salvo");
+  await expect(nav).toHaveClass(/\bopen\b/);
+  await expect(nav.locator(".outline-empty")).toHaveCount(0);
+  await expect(nav.locator(".outline-item")).toHaveText(["Abrir", "Sub"]);
+  const shape = await outlineShape(page);
+  expect(shape).toHaveLength(1);
+  expect(shape[0].label).toBe("Abrir");
+  expect(shape[0].children.map((c) => c.label)).toEqual(["Sub"]);
+  expect(errors).toEqual([]);
+});
+
+test("9. Escape não interfere no diálogo de conteúdo não salvo", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await replaceDoc(page, "texto atual");
+  await dropFile(page, "notas.md", "# Arquivo");
+  const dialog = page.locator("#unsaved-dialog");
+  const nav = outline(page);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await copyAll(page)).toBe("texto atual");
+  await expect(nav).toBeHidden();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});

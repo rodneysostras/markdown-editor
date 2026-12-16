@@ -67,7 +67,7 @@
     #status {
       position: fixed;
       top: 8px;
-      left: 12px;
+      left: 52px;
       z-index: 10;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
@@ -77,6 +77,105 @@
 
     #status:empty {
       display: none;
+    }
+
+    #outline-toggle {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--btn-fg);
+      cursor: pointer;
+      opacity: 0.8;
+    }
+
+    #outline-toggle:hover {
+      opacity: 1;
+    }
+
+    #outline-toggle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    #outline {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 260px;
+      z-index: 20;
+      box-sizing: border-box;
+      padding: 52px 10px 16px;
+      background: var(--bg);
+      color: var(--fg);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition: transform 0.18s ease, visibility 0s linear 0.18s;
+    }
+
+    #outline.open {
+      transform: translateX(0);
+      visibility: visible;
+      box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
+      transition: transform 0.18s ease, visibility 0s;
+    }
+
+    .outline-tree {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .outline-tree .outline-tree {
+      margin-left: 12px;
+      padding-left: 6px;
+      border-left: 1px solid var(--border);
+    }
+
+    .outline-item {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 1px 0;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--fg);
+      font: inherit;
+      line-height: 1.4;
+      text-align: left;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    .outline-item:hover {
+      background: var(--btn-bg);
+    }
+
+    .outline-item:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .outline-empty {
+      margin: 4px 8px;
+      color: var(--muted);
+      font-size: 13px;
     }
 
     #unsaved-dialog {
@@ -224,6 +323,8 @@
   </style>
 </head>
 <body>
+  <button id="outline-toggle" type="button" aria-label="Índice" aria-controls="outline" aria-expanded="false" title="Índice"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5.5 3.5h8M5.5 8h8M5.5 12.5h8"/><circle cx="2.5" cy="3.5" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="12.5" r="1" fill="currentColor" stroke="none"/></svg></button>
+  <nav id="outline" aria-label="Índice" aria-hidden="true" inert></nav>
   <button id="copy" type="button">Copiar markdown</button>
   <div id="status" role="status" aria-live="polite"></div>
   <dialog id="unsaved-dialog" aria-labelledby="unsaved-title">
@@ -838,6 +939,97 @@
       provide: (f) => EditorView.decorations.from(f),
     });
 
+    const outlineNav = document.getElementById("outline");
+    const outlineToggle = document.getElementById("outline-toggle");
+    const OUTLINE_SKIP = new Set(["EmphasisMark", "StrikethroughMark", "CodeMark", "LinkMark", "LinkTitle", "LinkLabel", "URL"]);
+
+    function headingLabel(node, doc) {
+      let text = "";
+      const collect = (parent) => {
+        let pos = parent.from;
+        for (let child = parent.firstChild; child; child = child.nextSibling) {
+          if (child.from > pos) text += doc.sliceString(pos, child.from);
+          const keepUrl = child.name === "URL" && child.parent?.name === "Autolink";
+          if (child.name === "HeaderMark" || (OUTLINE_SKIP.has(child.name) && !keepUrl)) {
+            // Skip delimiter/target nodes and their ranges.
+          } else if (!child.firstChild || keepUrl) {
+            text += doc.sliceString(child.from, child.to);
+          } else {
+            collect(child);
+          }
+          pos = child.to;
+        }
+        if (parent.to > pos) text += doc.sliceString(pos, parent.to);
+      };
+      collect(node);
+      return text.replace(/\s+/g, " ").trim();
+    }
+
+    function outlineHeadings(state) {
+      const tree = ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
+      const headings = [];
+      tree.iterate({
+        enter: (node) => {
+          const match = /^ATXHeading([1-6])$/.exec(node.name);
+          if (!match) return;
+          const text = headingLabel(node.node, state.doc);
+          if (text) headings.push({ level: Number(match[1]), text, pos: node.from });
+        },
+      });
+      return headings;
+    }
+
+    function renderOutline() {
+      const headings = outlineHeadings(view.state);
+      outlineNav.replaceChildren();
+      if (headings.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "outline-empty";
+        empty.textContent = "Sem títulos";
+        outlineNav.appendChild(empty);
+        return;
+      }
+      const root = document.createElement("ul");
+      root.className = "outline-tree";
+      const stack = [{ level: 0, list: root }];
+      for (const heading of headings) {
+        while (stack.length > 1 && stack[stack.length - 1].level >= heading.level) stack.pop();
+        const parent = stack[stack.length - 1];
+        if (!parent.list) {
+          parent.list = document.createElement("ul");
+          parent.list.className = "outline-tree";
+          parent.li.appendChild(parent.list);
+        }
+        const li = document.createElement("li");
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "outline-item";
+        item.dataset.pos = String(heading.pos);
+        item.textContent = heading.text;
+        li.appendChild(item);
+        parent.list.appendChild(li);
+        stack.push({ level: heading.level, li, list: null });
+      }
+      outlineNav.appendChild(root);
+    }
+
+    function setOutlineOpen(open) {
+      outlineNav.classList.toggle("open", open);
+      outlineNav.toggleAttribute("inert", !open);
+      outlineNav.setAttribute("aria-hidden", String(!open));
+      outlineToggle.setAttribute("aria-expanded", String(open));
+    }
+
+    outlineToggle.addEventListener("click", () => {
+      setOutlineOpen(!outlineNav.classList.contains("open"));
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && outlineNav.classList.contains("open") && !unsavedDialog.open) {
+        setOutlineOpen(false);
+      }
+    });
+
     const editorExtensions = [
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -845,7 +1037,10 @@
       livePreview,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
-        if (update.docChanged && !openingFile && fileHandle) scheduleSave();
+        if (update.docChanged) {
+          renderOutline();
+          if (!openingFile && fileHandle) scheduleSave();
+        }
       }),
     ];
 
@@ -855,6 +1050,7 @@
       extensions: editorExtensions,
     });
     view.focus();
+    renderOutline();
 
     const button = document.getElementById("copy");
     let copying = false;
@@ -1126,6 +1322,7 @@
       } finally {
         openingFile = false;
       }
+      renderOutline();
       lastSavedText = doc;
       view.focus();
       showFileStatus(readOnly ? "Somente leitura" : "Salvo");
