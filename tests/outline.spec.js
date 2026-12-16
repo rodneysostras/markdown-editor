@@ -340,3 +340,147 @@ test("11. layout divide o espaço em janela estreita", async ({ page }) => {
   expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });
+
+function filler(prefix, count) {
+  return Array.from({ length: count }, (_, i) => `${prefix} ${i + 1}.`);
+}
+
+const scroller = (page) => page.locator(".cm-scroller");
+const headingLine = (page, text) =>
+  page.locator(".cm-line.cm-heading").filter({ hasText: new RegExp(`^${text}$`) });
+
+test("12. clicar num título rola sem mover o cursor", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  const parts = [
+    "# Começo",
+    ...filler("Linha longa de enchimento número", 30),
+    "## Alvo",
+    ...filler("Parágrafo depois do alvo número", 10),
+    "### Fim do índice",
+  ];
+  const text = parts.join("\n\n");
+  await replaceDoc(page, text);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav).toHaveClass(/\bopen\b/);
+  const sc = scroller(page);
+
+  await nav.getByRole("button", { name: "Começo" }).click();
+  // .cm-content tem padding-top de 56px; o CM alinha a linha ao topo do scroller (~60), não ao 0 literal.
+  await expect.poll(() => sc.evaluate((el) => el.scrollTop)).toBeLessThan(100);
+  await expect(headingLine(page, "Começo")).toBeVisible();
+
+  await nav.getByRole("button", { name: "Alvo", exact: true }).click();
+  await expect.poll(() => sc.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const target = headingLine(page, "Alvo");
+  await expect(target).toBeVisible();
+  expect(await target.textContent()).toBe("Alvo");
+  const scrollerBox = await sc.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(targetBox.y - scrollerBox.y).toBeGreaterThanOrEqual(-10);
+  expect(targetBox.y - scrollerBox.y).toBeLessThanOrEqual(140);
+  await expect(nav).toHaveClass(/\bopen\b/);
+  expect(await page.evaluate(() => Boolean(document.activeElement.closest(".cm-editor")))).toBe(true);
+  await expect(target).toBeVisible();
+  expect(await target.textContent()).toBe("Alvo");
+
+  await page.keyboard.insertText("Z");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe(`${text}Z`);
+  expect(errors).toEqual([]);
+});
+
+test("13. clicar em título aninhado H3 rola até ele e preserva a cópia exata", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  const parts = [
+    "# Topo",
+    ...filler("Parágrafo do topo número", 30),
+    "## Meio",
+    ...filler("Parágrafo do meio número", 20),
+    "### Fundo",
+    ...filler("Parágrafo final número", 30),
+  ];
+  const text = parts.join("\n\n");
+  await replaceDoc(page, text);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav).toHaveClass(/\bopen\b/);
+  const sc = scroller(page);
+
+  await nav.getByRole("button", { name: "Fundo", exact: true }).click();
+  await expect.poll(() => sc.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const target = headingLine(page, "Fundo");
+  await expect(target).toBeVisible();
+  expect(await target.textContent()).toBe("Fundo");
+  const scrollerBox = await sc.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(targetBox.y - scrollerBox.y).toBeGreaterThanOrEqual(-10);
+  expect(targetBox.y - scrollerBox.y).toBeLessThanOrEqual(140);
+  await expect(nav).toHaveClass(/\bopen\b/);
+
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe(text);
+  await expect(nav).toHaveClass(/\bopen\b/);
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  expect(errors).toEqual([]);
+});
+
+test("14. viewport com .cm-scroller rolando e editor curto preenchendo a janela", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await openEditor(page);
+  const longText = ["# Longo", ...filler("Linha de enchimento número", 80)].join("\n\n");
+  await replaceDoc(page, longText);
+  const metrics = await page.evaluate(() => {
+    const sc = document.querySelector(".cm-scroller");
+    return { scrollHeight: sc.scrollHeight, clientHeight: sc.clientHeight, scrollY: window.scrollY };
+  });
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.scrollY).toBe(0);
+
+  await page.locator(".cm-content").click();
+  await replaceDoc(page, "oi");
+  const editorHeight = await page.evaluate(() => {
+    const editor = document.querySelector(".cm-editor");
+    return { clientHeight: editor.clientHeight, innerHeight: window.innerHeight };
+  });
+  expect(editorHeight.clientHeight).toBeGreaterThanOrEqual(editorHeight.innerHeight - 2);
+  expect(errors).toEqual([]);
+});
+
+test("15. item com data-pos inválido é ignorado sem erro nem mudança", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const text = ["# Um", ...filler("Parágrafo número", 6)].join("\n\n");
+  await replaceDoc(page, text);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await toggle(page).click();
+  const nav = outline(page);
+  await expect(nav).toHaveClass(/\bopen\b/);
+  const item = nav.locator(".outline-item").first();
+  await page.evaluate(() => {
+    document.querySelector("#outline .outline-item").dataset.pos = "999999";
+  });
+  await item.click();
+  await expect(nav).toHaveClass(/\bopen\b/);
+  await expect(item).toBeVisible();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe(text);
+  expect(await nav.locator(".outline-item").count()).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
