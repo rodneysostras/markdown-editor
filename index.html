@@ -67,9 +67,14 @@
 
     #status {
       position: fixed;
-      top: 8px;
+      top: 12px;
       left: 52px;
       z-index: 10;
+      display: flex;
+      align-items: center;
+      height: 28px;
+      line-height: 28px;
+      box-sizing: border-box;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
       color: var(--muted);
@@ -1282,6 +1287,51 @@
       }
       return isSaved();
     }
+
+    let savingPromise = null;
+
+    async function saveNow() {
+      if (fileHandle !== null && !readOnly) {
+        const nothingPending =
+          saveTimer === null &&
+          writeLoop === null &&
+          !saveDirty &&
+          view.state.doc.toString() === lastSavedText &&
+          !lastWriteFailed;
+        if (nothingPending) {
+          showFileStatus("Salvo");
+          return;
+        }
+        if (saveTimer !== null) {
+          cancelSaveTimer();
+          saveDirty = true;
+        }
+        showFileStatus("Salvando…");
+        if (!savingPromise) {
+          savingPromise = flushSave().finally(() => {
+            savingPromise = null;
+          });
+        }
+        await savingPromise;
+        return;
+      }
+      downloadCurrent(readOnly && fileName ? fileName : "markdown.md");
+      showWarning("Download iniciado");
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "s"
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (event.repeat || unsavedDialog.open) return;
+      void saveNow();
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") void flushSave();
