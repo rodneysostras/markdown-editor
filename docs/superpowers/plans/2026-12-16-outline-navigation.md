@@ -4,7 +4,7 @@
 
 **Goal:** Um painel lateral esquerdo estilo Word, oculto por padrão e aberto por um ícone no topo, que lista os títulos do markdown em árvore e rola até a seção ao clicar num item.
 
-**Architecture:** Continua um único `index.html`. Os títulos saem da árvore Lezer já usada pelo live preview (`ATXHeading1..6`), viram DOM seguro (`ul.outline-tree > li > button.outline-item`) num `<nav>` fixo com `transform`; um listener de mudança do documento recalcula o índice, e o clique usa `EditorView.scrollIntoView(pos, {y: "start"})` sem tocar na seleção.
+**Architecture:** Continua um único `index.html`. Os títulos saem da árvore Lezer já usada pelo live preview (`ATXHeading1..6`), viram DOM seguro (`ul.outline-tree > li > button.outline-item`) num `<nav>` que ocupa 260px no layout e empurra a área do editor (`margin-left` animado), mantendo a coluna de prosa centralizada na área restante; um listener de mudança do documento recalcula o índice, e o clique usa `EditorView.scrollIntoView(pos, {y: "start"})` sem tocar na seleção.
 
 **Tech Stack:** HTML/CSS/JS inline em `index.html`; imports CodeMirror 6 já fixados via esm.sh (nenhum novo); testes `@playwright/test@1.66.0` com Edge (`channel: "msedge"`).
 
@@ -19,7 +19,7 @@
   - Botão `<button id="outline-toggle" type="button" aria-label="Índice" aria-controls="outline" aria-expanded="false" title="Índice">` com SVG inline estático `aria-hidden="true"`.
   - Painel `<nav id="outline" aria-label="Índice" aria-hidden="true" inert></nav>`; fechado = sem classe `.open`, `inert` presente, `aria-hidden="true"`, botão `aria-expanded="false"`; aberto = `.open`, sem `inert`, `aria-hidden="false"`, `aria-expanded="true"`.
   - Estrutura: `<ul class="outline-tree">` raiz; cada item `<li><button type="button" class="outline-item" data-pos="<número>">rótulo</button>` (+ `<ul class="outline-tree">` filho quando houver filhos); vazio: `<p class="outline-empty">Sem títulos</p>`.
-  - Estilo: painel fixo à esquerda, largura 260px, fundo/tinta do tema, borda direita `1px solid var(--border)`, sombra discreta quando aberto, `z-index` abaixo do botão e acima do editor; botão fixo no topo esquerdo; `#status` deslocado para a direita do botão; visual Notepad, claro/escuro via variáveis `prefers-color-scheme` existentes.
+  - Estilo e layout: `#outline` fixo à esquerda, largura 260px, altura da janela, fundo/tinta do tema, borda direita `1px solid var(--border)`, rolagem própria, `z-index` acima do editor (mas nunca sobrepõe texto porque o editor é empurrado); botão fixo no topo esquerdo; `#status` deslocado para a direita do botão; visual Notepad, claro/escuro via variáveis `prefers-color-scheme` existentes. Layout que empurra: `#editor { transition: margin-left 0.18s ease; }` e, com o índice aberto (ex.: classe `outline-open` no `body`), `#editor { margin-left: 260px; }`; fechado `margin-left: 0`. A área do editor passa a ser `largura da janela − 260px`; `.cm-content` continua `max-width: 820px; margin: 0 auto` dentro dela: em janela larga mantém 820px (só desloca), em janela estreita encolhe dividindo o espaço. Sem sobreposição; sem rolagem horizontal da página.
 - Hierarquia: para cada título na ordem, pilha de níveis; pop enquanto topo.nível >= nível atual; pai = topo restante ou raiz; H2→H4 aninha H4 no H2. Itens com rótulo vazio após trim são ignorados.
 - Rótulo: texto do título sem `HeaderMark` e sem marcadores inline (`EmphasisMark`, `StrikethroughMark`, `CodeMark`, `LinkMark`, `LinkTitle`, `LinkLabel`, `URL` — exceto `URL` dentro de `Autolink`, que aparece); texto bruto entre os nós é preservado (gaps), espaços colapsados `\s+` → " " e trim. Setext e cercas de código não entram.
 - Atualização: recalcular ao criar a view, em todo `update.docChanged` (digitação, colar, undo/redo, checkbox) e explicitamente após abrir arquivo (`view.setState` no pipeline de drop). Estado aberto/fechado não muda ao recalcular. Sem persistência.
@@ -30,11 +30,11 @@
 
 ## Review Focus
 
-1. **Rótulos e segurança:** títulos com `**negrito**`, `*itálico*`, `~~riscado~~`, `` `código` ``, links `[texto](url)`/`[texto][ref]`, imagem `![alt](url)`, autolink `<https://x>` e `## Fim ##` viram rótulo limpo (sem marcadores/URL de link, alt da imagem, URL do autolink, sem `#` final); `<img onerror>`/HTML no título aparecem como texto, sem elementos injetados nem innerHTML. Cobertura: Task 1 testes 4 e hierarquia.
+1. **Rótulos e segurança:** títulos com `**negrito**`, `*itálico*`, `~~riscado~~`, `` `código` ``, links `[texto](url)`/`[texto][ref]`, imagem `![alt](url)`, autolink `<https://x>` e `## Fim ##` viram rótulo limpo (sem marcadores/URL de link, alt da imagem, URL do autolink, sem `#` final); `<img onerror>`/HTML no título aparecem como texto, sem elementos injetados nem innerHTML. Cobertura: Task 1 teste 4.
 2. **Hierarquia:** H1→H3→H2→H4 e títulos irmãos/repetidos aninham no ancestral mais próximo de nível menor (pulos de nível e pop da pilha); mudanças ao vivo reorganizam a árvore. Cobertura: Task 1 testes 3 e 7.
-3. **Navegação sem mexer no cursor:** clicar num item rola o título ao topo de `.cm-scroller` mantendo a seleção/cursor exatamente onde estavam (título continua renderizado sem `#`), o painel segue aberto e o foco volta ao editor: digitar continua do cursor antigo. Cobertura: Task 2 teste 1.
-4. **Sincronização ao vivo e abertura de arquivo:** painel aberto acompanha edição e undo, alterna "Sem títulos" ↔ itens, e reflete o documento aberto por drop (`view.setState`) preservando o estado aberto. Escape não fecha o diálogo nem o painel fora de contexto. Cobertura: Task 1 testes 2, 5, 6, 7 e 8.
-5. **Cercas/Setext e regressão:** linhas `#` dentro de ``` não viram itens; Setext (`Título\n===`) fica fora; cópia exata e demais 65 testes continuam passando após mudar o scroller para altura de viewport. Cobertura: Task 1 teste 3 (cercas/Setext) e suíte completa nas duas tasks.
+3. **Layout que empurra e centraliza:** índice aberto ocupa 260px à esquerda e o editor começa depois dele (sem sobrepor o texto); largura larga mantém a coluna em 820px centralizada na área restante; largura estreita encolhe a coluna dividindo o espaço; fechar devolve a coluna ao centro da janela; sem rolagem horizontal da página. Cobertura: Task 1 testes 10 e 11.
+4. **Navegação sem mexer no cursor:** clicar num item rola o título ao topo de `.cm-scroller` mantendo a seleção/cursor exatamente onde estavam (título continua renderizado sem `#`), o painel segue aberto e o foco volta ao editor: digitar continua do cursor antigo. Cobertura: Task 2 testes 1 e 2.
+5. **Sincronização ao vivo, cercas/Setext e regressão:** painel aberto acompanha edição e undo, alterna "Sem títulos" ↔ itens, e reflete o documento aberto por drop (`view.setState`) preservando o estado aberto; Escape não fecha o diálogo nem o painel fora de contexto; linhas `#` em cerca e Setext ficam fora; cópia exata e os 65 testes anteriores passam após scroller de viewport. Cobertura: Task 1 testes 2, 5–9 e suíte completa nas duas tasks.
 
 ---
 
@@ -60,15 +60,17 @@
 - [ ] **Step 1: Escrever testes falhando em `tests/outline.spec.js`**
 
 Cada teste coleta `pageerror` + console `error` e termina `expect(errors).toEqual([])`. Helper local `toggle = (page) => page.getByRole("button", { name: "Índice" })`. Testes:
-1. Oculto por padrão: ao abrir o editor, o botão "Índice" está visível com `aria-expanded="false"`, `#outline` existe anexado com `aria-hidden="true"` e classe sem `open`, `inert` presente; item do índice não é alcançável/visível (`toBeHidden`).
+1. Oculto por padrão: com doc `# Um`, ao abrir o editor o botão "Índice" está visível com `aria-expanded="false"`, `#outline` existe anexado com `aria-hidden="true"` e classe sem `open`, `inert` presente, e há 1 `.outline-item` renderizado (prova que o item existe) porém não visível (`toBeHidden`).
 2. Abrir/fechar e Escape: com doc `# Um\n\n## Dois`, clicar no botão → `#outline` visível com `.open`, `aria-expanded="true"`, `aria-hidden="false"`, sem `inert`; pressionar `Escape` → painel oculto, `aria-expanded="false"`, `inert` e `aria-hidden="true"` de volta; clicar de novo abre.
-3. Hierarquia: doc com `# Um`, `## Dois`, `### Três`, `## Outro`, `# Novo`, `### Neto`, `## Outro 2`; abrir índice. `#outline ul.outline-tree` com classes exatas dos itens: `<ul class="outline-tree">` raiz tem botões diretos `["Um", "Novo"]` (filhos diretos `:scope > li > button.outline-item`); o `li` de "Um" contém um `ul.outline-tree` cujos botões diretos são `["Dois", "Outro"]`; o `li` de "Dois" contém `["Três"]`; o de "Novo" contém `["Neto"]`; o de "Outro" contém `["Outro 2"]`. Verificar `data-pos` crescente e correspondente à posição do heading no doc (ex.: primeiro `"0"`).
+3. Hierarquia: doc com `# Um`, `## Dois`, `### Três`, `## Outro`, `# Novo`, `### Neto`, `## Outro 2`; abrir índice. `#outline ul.outline-tree` com classes exatas dos itens: `<ul class="outline-tree">` raiz tem botões diretos `["Um", "Novo"]` (filhos diretos `:scope > li > button.outline-item`); o `li` de "Um" contém um `ul.outline-tree` cujos botões diretos são `["Dois", "Outro"]`; o `li` de "Dois" contém `["Três"]`; o de "Outro" não tem `ul` filho; o de "Novo" contém `["Neto", "Outro 2"]`. Verificar `data-pos` crescente e correspondente à posição do heading no doc (ex.: primeiro `"0"`).
 4. Rótulos limpos e seguros: doc com `## **Negrito** e [link](https://x.com) ~~riscado~~`, `` ### Use `código` `` , `#### ![alt da imagem](x.png) e <https://auto.example>`, `## Fim ##`, e um título com texto `## <img src=x onerror=alert(1)>`; abrir índice. Rótulos esperados, em ordem: `"Negrito e link riscado"`, `"Use código"`, `"alt da imagem e https://auto.example"`, `"Fim"`, `"<img src=x onerror=alert(1)>"` (texto literal); nenhum elemento `img` dentro de `#outline`; fonte do documento e cópia (Ctrl+A/Ctrl+C) exatamente iguais ao texto inserido.
-5. Atualização ao vivo (digitar e undo): doc `# Um`; abrir índice → `["Um"]`. Focar `.cm-content`, `Control+End`, inserir `"\n\n## Dois"` → índice mostra "Dois" aninhado em "Um" sem perder o estado aberto; `Control+Z` (após pausa > 600 ms entre as edições, como nos testes de undo existentes) remove "Dois" do índice; digitar só texto sem `#` não cria item.
+5. Atualização ao vivo (digitar e undo): doc `# Um`; abrir índice → `["Um"]`. Focar `.cm-content`, `Control+End`, **esperar >600 ms** (`waitForTimeout(650)`) antes de inserir `"\n\n## Dois"` (separa os grupos de undo do CodeMirror), inserir → índice mostra "Dois" aninhado em "Um" sem perder o estado aberto; focar `.cm-content`, `Control+Z` → remove "Dois" do índice e a cópia do doc volta a `# Um`; digitar só texto sem `#` não cria item (conferir que o texto entrou no doc via Ctrl+A/Ctrl+C).
 6. Vazio ↔ títulos: doc vazio; abrir índice → `#outline .outline-empty` com texto `"Sem títulos"` e nenhum `.outline-item`; fechar, digitar `# Voltou` no editor, abrir de novo → item `"Voltou"` e sem `.outline-empty`.
-7. Cercas e Setext: doc com bloco ```` ```\n# não é título\n``` ```` e um Setext `Título\n===` e `# Real`; abrir índice → apenas `["Real"]`.
+7. Cercas, Setext e título vazio: doc com bloco ```` ```\n# não é título\n``` ````, um Setext `Título\n===`, headings sem rótulo `##   ` e `###`, e `# Real`; abrir índice → apenas `["Real"]`.
 8. Abertura por arquivo atualiza o índice: usar `installDropStub`/`dropFile` (helpers existentes), abrir o painel no doc vazio (mostra `Sem títulos`), dropar `notas.md` com `# Abrir\n\n## Sub` → índice aberto passa a mostrar "Abrir" com filho "Sub", sem `Sem títulos`, status do arquivo salvo e sem erros.
 9. Escape não interfere no diálogo: com texto digitado e painel fechado, dropar `notas.md` (com `installDropStub`) → diálogo `#unsaved-dialog` aberto; `Escape` fecha somente o diálogo (conteúdo atual permanece; painel continua fechado); em seguida abrir o índice e `Escape` fecha o índice.
+10. Layout empurra em janela larga: `page.setViewportSize({width: 1440, height: 900})`, doc curto `# Um\n\nTexto curto.`, cursor no fim (`Control+End`). Fechado: `.cm-content` com largura ~820px e centro x ~= 720 (janela inteira), `#outline` oculto. Abrir: `#outline` visível com box à esquerda (right edge ~260px); `.cm-content` continua com largura ~820px (tolerância 2px), seu centro x ~= 850 (`260 + (1440-260)/2`), bbox.x >= 260 (não sobrepõe o painel); `#editor` deslocado (`boundingBox().x` ~= 260 ou `marginLeft` computado "260px"); sem rolagem horizontal (`document.documentElement.scrollWidth <= window.innerWidth`). Fechar: centro volta a ~720.
+11. Layout divide o espaço em janela estreita: `page.setViewportSize({width: 760, height: 900})`, mesmo doc curto. Fechado: `.cm-content` ocupa a largura da janela (~760px, tolerância 2px). Abrir: `.cm-content` largura ~500px (`760 - 260`, tolerância 3px), `bbox.x` ~= 260 (>= 260, sem sobrepor o painel), borda direita <= 760; centro x ~= 510 (`260 + 250`); fechar restaura largura ~760px e centro ~380.
 
 - [ ] **Step 2: Rodar e confirmar falha**
 
@@ -77,14 +79,14 @@ Expected: FAIL (não existe botão/painel de índice).
 
 - [ ] **Step 3: Implementar em `index.html`**
 
-- HTML/CSS: adicionar botão/ícone e `<nav id="outline">`; reposicionar `#status`; estilos do painel, árvore, botão e vazio conforme Global Constraints; sem innerHTML para dados.
-- JS: implementar `headingLabel`, `outlineHeadings`, `renderOutline`, `setOutlineOpen` e listeners (toggle, Escape condicionado a `!unsavedDialog.open`, `update.docChanged`). Chamar `renderOutline()` após criar `view` e após `view.setState` bem-sucedido em `openDroppedFile`; o índice inicia fechado. Funções podem ser declaradas antes de `view`/`unsavedDialog` (hoisting de function declarations); só referenciar `unsavedDialog` dentro do listener.
+- HTML/CSS: adicionar botão/ícone e `<nav id="outline">`; reposicionar `#status`; estilos do painel, árvore, botão e vazio conforme Global Constraints; sem innerHTML para dados. Layout que empurra: `#editor { transition: margin-left 0.18s ease; }`; `body.outline-open #editor { margin-left: 260px; }`; painel fixo deslizando por `transform` sem sobrepor o texto (editor começa em x=260 quando aberto); `html, body` sem rolagem horizontal (`overflow-x: hidden` ou equivalente).
+- JS: implementar `headingLabel`, `outlineHeadings`, `renderOutline`, `setOutlineOpen` e listeners (toggle, Escape condicionado a `!unsavedDialog.open`, `update.docChanged`). `setOutlineOpen` também alterna `outline-open` no `body` para empurrar o editor. Chamar `renderOutline()` após criar `view` e após `view.setState` bem-sucedido em `openDroppedFile`; o índice inicia fechado. Funções podem ser declaradas antes de `view`/`unsavedDialog` (hoisting de function declarations); só referenciar `unsavedDialog` dentro do listener.
 - Sem navegação por clique nesta task (os botões têm `data-pos`; Task 2 liga o clique).
 
 - [ ] **Step 4: Rodar e confirmar sucesso**
 
 Run: `npx playwright test tests/outline.spec.js tests/base.spec.js tests/inline.spec.js tests/block.spec.js tests/table.spec.js tests/file-drop.spec.js tests/autosave.spec.js --reporter=line`
-Expected: PASS (65 atuais + 9 novos = 74).
+Expected: PASS (65 atuais + 11 novos = 76).
 
 - [ ] **Step 5: Commit**
 
@@ -128,7 +130,7 @@ Expected: FAIL nos novos testes de navegação (clique não rola).
 - [ ] **Step 4: Rodar e confirmar sucesso**
 
 Run: `npx playwright test --reporter=line`
-Expected: PASS (65 atuais + 9 Task 1 + 4 Task 2 = 78).
+Expected: PASS (65 atuais + 11 Task 1 + 4 Task 2 = 80).
 
 - [ ] **Step 5: Commit**
 
