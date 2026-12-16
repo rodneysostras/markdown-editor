@@ -283,6 +283,29 @@ test("11. flush com arquivo somente leitura não grava, não muda status e não 
   expect(errors).toEqual([]);
 });
 
+test("13. flush após falha de escrita tenta novamente uma única vez", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await openLinked(page, "notas.md", "base");
+  await page.evaluate(() => {
+    window.__failWrites = true;
+  });
+  await focusEnd(page);
+  await page.keyboard.insertText("x");
+  await expect(status(page)).toHaveText("notas.md · Falha ao salvar");
+  await page.evaluate(() => {
+    window.__failWrites = false;
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.__writes.at(-1)), { timeout: 2000 })
+    .toEqual({ name: "notas.md", text: "basex" });
+  await expect(status(page)).toHaveText("notas.md · Salvo");
+  expect(await page.evaluate(() => 1)).toBe(1);
+  expect(await copyAll(page)).toBe("basex");
+  expect(errors).toEqual([]);
+});
+
 test("12. flush sem arquivo vinculado não grava, não abre diálogo e não trava a página", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);

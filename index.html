@@ -980,11 +980,16 @@
         saveDirty = true;
       }
       const isSaved = () => view.state.doc.toString() === lastSavedText && !lastWriteFailed;
+      let retriedAfterFailure = false;
       while (fileHandle && (saveDirty || writeLoop !== null || !isSaved() || saveTimer !== null)) {
         if (writeLoop) {
           await writeLoop;
         } else {
-          if (lastWriteFailed && !saveDirty && saveTimer === null) break;
+          if (lastWriteFailed && !saveDirty && saveTimer === null) {
+            if (retriedAfterFailure || view.state.doc.toString() === lastSavedText) break;
+            retriedAfterFailure = true;
+            saveDirty = true;
+          }
           await runWrites();
         }
         if (saveTimer !== null) {
@@ -1039,8 +1044,14 @@
     async function openDroppedFile(items, files, fsa) {
       let handle = null;
       let name = "";
-      const handlePromises = fsa ? items.map((item) => item.getAsFileSystemHandle()) : [];
-      const handles = fsa ? await Promise.all(handlePromises) : [];
+      let handles = [];
+      try {
+        const handlePromises = fsa ? items.map((item) => item.getAsFileSystemHandle()) : [];
+        handles = fsa ? await Promise.all(handlePromises) : [];
+      } catch {
+        showWarning("Não foi possível abrir o arquivo");
+        return;
+      }
       const count = fsa ? handles.length : files.length;
       if (count > 1) {
         showWarning("Solte um arquivo por vez");

@@ -251,6 +251,33 @@ test("15. abrir arquivo zera o histórico e não dispara escrita", async ({ page
   expect(errors).toEqual([]);
 });
 
+test("17. rejeição de getAsFileSystemHandle mostra aviso e não quebra o próximo drop", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await page.evaluate(() => {
+    window.__origGetHandle = DataTransferItem.prototype.getAsFileSystemHandle;
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: () => Promise.reject(new Error("boom")),
+    });
+  });
+  await dropFile(page, "notas.md", "# X");
+  await expect(status(page)).toHaveText("Não foi possível abrir o arquivo");
+  await expect(page.locator(".cm-line")).toHaveText("");
+  expect(errors).toEqual([]);
+  await page.evaluate(() => {
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: window.__origGetHandle,
+    });
+  });
+  await dropFile(page, "notas.md", "# X");
+  await expect(status(page)).toHaveText("notas.md · Salvo");
+  expect(await copyAll(page)).toBe("# X");
+  expect(errors).toEqual([]);
+});
+
 test("16. drop de texto não é interceptado e o próximo drop de arquivo abre normalmente", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
