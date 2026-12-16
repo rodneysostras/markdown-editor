@@ -39,6 +39,19 @@ async function openLinked(page, name, content) {
   await expect(status(page)).toHaveText(`${name} · Salvo`);
 }
 
+async function observeStatus(page) {
+  await page.evaluate(() => {
+    window.__statusLabels = [];
+    new MutationObserver(() => {
+      window.__statusLabels.push(document.querySelector("#status").textContent);
+    }).observe(document.querySelector("#status"), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+}
+
 test("1. Ctrl+S com vinculado grava antes do debounce e não duplica", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
@@ -167,14 +180,16 @@ test("6. Ctrl+S sem vínculo baixa markdown.md com feedback temporário", async 
   const errors = collectErrors(page);
   await openEditor(page);
   await replaceDoc(page, "# Novo\n\n**forte**");
+  await observeStatus(page);
   const firstDownload = page.waitForEvent("download", { timeout: 3000 });
   await page.keyboard.press("Control+S");
   const download = await firstDownload;
   expect(download.suggestedFilename()).toBe("markdown.md");
   expect(await readFile(await download.path(), "utf8")).toBe("# Novo\n\n**forte**");
   await expect(dialog(page)).toBeHidden();
-  await expect(status(page)).toHaveText("Download iniciado");
-  await expect(status(page)).not.toHaveText(/· Salvo/);
+  const labels = await page.evaluate(() => window.__statusLabels);
+  expect(labels).toContain("Download iniciado");
+  expect(labels.some((label) => label.includes("· Salvo"))).toBe(false);
   await expect(status(page)).toHaveText("", { timeout: 4000 });
   await expect(status(page)).toBeHidden();
   await page.locator(".cm-content").click();
@@ -183,6 +198,7 @@ test("6. Ctrl+S sem vínculo baixa markdown.md com feedback temporário", async 
   const again = await secondDownload;
   expect(again.suggestedFilename()).toBe("markdown.md");
   expect(await readFile(await again.path(), "utf8")).toBe("# Novo\n\n**forte**");
+  expect(await page.evaluate(() => window.__statusLabels)).toContain("Download iniciado");
   expect(errors).toEqual([]);
 });
 
@@ -195,14 +211,16 @@ test("7. Ctrl+S em somente leitura baixa com nome do arquivo e mantém status", 
   await expect(status(page)).toHaveText("nota.md · Somente leitura");
   await focusEnd(page);
   await page.keyboard.insertText("!");
+  await observeStatus(page);
   const downloadPromise = page.waitForEvent("download", { timeout: 3000 });
   await page.keyboard.press("Control+S");
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("nota.md");
   expect(await readFile(await download.path(), "utf8")).toBe("# RO!");
   await expect(dialog(page)).toBeHidden();
-  await expect(status(page)).toHaveText("Download iniciado");
-  await expect(status(page)).not.toHaveText(/· Salvo/);
+  const labels = await page.evaluate(() => window.__statusLabels);
+  expect(labels).toContain("Download iniciado");
+  expect(labels.some((label) => label.includes("· Salvo"))).toBe(false);
   await expect(status(page)).toHaveText("nota.md · Somente leitura", { timeout: 4000 });
   expect(await page.evaluate(() => window.__writes)).toEqual([]);
   expect(errors).toEqual([]);
