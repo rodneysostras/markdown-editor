@@ -97,6 +97,15 @@
       color: var(--btn-fg);
       cursor: pointer;
       opacity: 0.8;
+      transition: left 0.18s ease;
+    }
+
+    @media (min-width: 769px) {
+      body.outline-open #outline-toggle { left: 272px; }
+    }
+
+    @media (max-width: 768px) {
+      body.outline-open #outline-toggle { left: calc(min(260px, 100vw - 48px) + 12px); }
     }
 
     #outline-toggle:hover {
@@ -116,11 +125,13 @@
       width: 260px;
       z-index: 20;
       box-sizing: border-box;
-      padding: 52px 10px 16px;
+      padding: 12px 10px 16px;
       background: var(--bg);
       color: var(--fg);
       border-right: 1px solid var(--border);
       overflow-y: auto;
+      overflow-x: hidden;
+      min-width: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       font-size: 13px;
       transform: translateX(-100%);
@@ -140,17 +151,33 @@
     }
 
     body.outline-open #status {
-      left: 272px;
+      left: 312px;
     }
 
-    body.outline-open #editor {
-      margin-left: 260px;
+    @media (min-width: 769px) and (max-width: 1339px) {
+      body.outline-open #editor { margin-left: 260px; }
+    }
+
+    @media (min-width: 1340px) {
+      body.outline-open #editor { margin-left: 0; }
+    }
+
+    @media (max-width: 768px) {
+      #outline { width: min(260px, 100vw - 48px); }
+      body.outline-open #editor { margin-left: 0; }
     }
 
     .outline-tree {
       list-style: none;
       margin: 0;
       padding: 0;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .outline-tree li {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .outline-tree .outline-tree {
@@ -162,7 +189,10 @@
     .outline-item {
       display: block;
       width: 100%;
+      max-width: 100%;
       box-sizing: border-box;
+      height: auto;
+      min-height: 0;
       margin: 1px 0;
       padding: 4px 8px;
       border: 0;
@@ -172,7 +202,9 @@
       font: inherit;
       line-height: 1.4;
       text-align: left;
+      white-space: normal;
       overflow-wrap: anywhere;
+      word-break: break-word;
       cursor: pointer;
     }
 

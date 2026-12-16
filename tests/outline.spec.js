@@ -262,15 +262,15 @@ test("9. Escape não interfere no diálogo de conteúdo não salvo", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("10. layout empurra o conteúdo em janela larga", async ({ page }) => {
+test("10. layout mantém conteúdo centralizado em janela larga", async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openEditor(page);
   await replaceDoc(page, "# Um\n\nTexto curto.");
-  await page.keyboard.press("Control+End");
   const content = page.locator(".cm-content");
   const nav = outline(page);
-  const settle = () => page.waitForTimeout(300);
+  const toggleButton = toggle(page);
+  const settle = () => page.waitForTimeout(350);
   const centerX = async (locator) => {
     const box = await locator.boundingBox();
     return box.x + box.width / 2;
@@ -281,7 +281,7 @@ test("10. layout empurra o conteúdo em janela larga", async ({ page }) => {
   expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
 
-  await toggle(page).click();
+  await toggleButton.click();
   await settle();
   await expect(nav).toBeVisible();
   const navBox = await nav.boundingBox();
@@ -289,29 +289,33 @@ test("10. layout empurra o conteúdo em janela larga", async ({ page }) => {
   expect(Math.abs(navBox.x + navBox.width - 260)).toBeLessThanOrEqual(2);
   box = await content.boundingBox();
   expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
-  expect(Math.abs(await centerX(content) - 850)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
   expect(box.x).toBeGreaterThanOrEqual(260);
-  const editorBox = await page.locator("#editor").boundingBox();
-  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
-  expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).marginLeft)).toBe("260px");
+  expect(Math.abs(box.x - 310)).toBeLessThanOrEqual(2);
+  expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).marginLeft)).toBe("0px");
+  const toggleBox = await toggleButton.boundingBox();
+  expect(Math.abs(toggleBox.x - 272)).toBeLessThanOrEqual(2);
+  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 10);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  await toggle(page).click();
+  await toggleButton.click();
   await settle();
   await expect(nav).toBeHidden();
+  box = await content.boundingBox();
+  expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });
 
-test("11. layout divide o espaço em janela estreita", async ({ page }) => {
+test("11. layout em janela pequena usa drawer sobreposto", async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 760, height: 900 });
   await openEditor(page);
   await replaceDoc(page, "# Um\n\nTexto curto.");
-  await page.keyboard.press("Control+End");
   const content = page.locator(".cm-content");
   const nav = outline(page);
-  const settle = () => page.waitForTimeout(300);
+  const toggleButton = toggle(page);
+  const settle = () => page.waitForTimeout(350);
   const centerX = async (locator) => {
     const box = await locator.boundingBox();
     return box.x + box.width / 2;
@@ -321,20 +325,22 @@ test("11. layout divide o espaço em janela estreita", async ({ page }) => {
   expect(Math.abs(box.width - 760)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
 
-  await toggle(page).click();
+  await toggleButton.click();
   await settle();
   await expect(nav).toBeVisible();
   const navBox = await nav.boundingBox();
-  expect(Math.abs(navBox.x + navBox.width - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.width - 260)).toBeLessThanOrEqual(2);
   box = await content.boundingBox();
-  expect(Math.abs(box.width - 500)).toBeLessThanOrEqual(3);
-  expect(box.x).toBeGreaterThanOrEqual(260);
-  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
-  expect(box.x + box.width).toBeLessThanOrEqual(760);
-  expect(Math.abs(await centerX(content) - 510)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
+  expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).marginLeft)).toBe("0px");
+  const toggleBox = await toggleButton.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  await toggle(page).click();
+  await toggleButton.click();
   await settle();
   await expect(nav).toBeHidden();
   box = await content.boundingBox();
@@ -501,13 +507,16 @@ test("16. Escape dentro do índice devolve foco ao botão e status fica visível
 
   await toggle(page).click();
   await expect(nav).toBeVisible();
-  await page.waitForTimeout(250);
-  expect(await left()).toBe("272px");
+  await page.waitForTimeout(350);
+  expect(await left()).toBe("312px");
   await expect(status).toBeVisible();
   const navBox = await nav.boundingBox();
   const statusBox = await status.boundingBox();
   expect(statusBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
   expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(1000);
+  const toggleBox = await toggle(page).boundingBox();
+  expect(Math.abs(toggleBox.x - 272)).toBeLessThanOrEqual(2);
+  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
 
   const item = nav.locator(".outline-item").first();
   await item.focus();
@@ -524,5 +533,162 @@ test("16. Escape dentro do índice devolve foco ao botão e status fica visível
   await expect(nav).toBeHidden();
   await expect(toggle(page)).toBeFocused();
   await expect(status).toHaveText("notas.md · Salvo");
+  expect(errors).toEqual([]);
+});
+
+test("17. layout médio empurra o editor para a direita do sidebar", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\nTexto curto.");
+  const content = page.locator(".cm-content");
+  const nav = outline(page);
+  const toggleButton = toggle(page);
+  const settle = () => page.waitForTimeout(350);
+  const centerX = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.x + box.width / 2;
+  };
+
+  let box = await content.boundingBox();
+  expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 500)).toBeLessThanOrEqual(2);
+
+  await toggleButton.click();
+  await settle();
+  await expect(nav).toBeVisible();
+  const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.x + navBox.width - 260)).toBeLessThanOrEqual(2);
+  const editor = page.locator("#editor");
+  const editorBox = await editor.boundingBox();
+  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(await editor.evaluate((el) => getComputedStyle(el).marginLeft)).toBe("260px");
+  box = await content.boundingBox();
+  expect(Math.abs(box.width - 740)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 630)).toBeLessThanOrEqual(2);
+  const toggleBox = await toggleButton.boundingBox();
+  expect(Math.abs(toggleBox.x - 272)).toBeLessThanOrEqual(2);
+  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await toggleButton.click();
+  await settle();
+  await expect(nav).toBeHidden();
+  box = await content.boundingBox();
+  expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 500)).toBeLessThanOrEqual(2);
+  expect(errors).toEqual([]);
+});
+
+test("18. redimensionar com sidebar aberto converge entre as faixas", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\nTexto curto.");
+  const content = page.locator(".cm-content");
+  const nav = outline(page);
+  const toggleButton = toggle(page);
+  const editor = page.locator("#editor");
+  const settle = () => page.waitForTimeout(350);
+  const centerX = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.x + box.width / 2;
+  };
+
+  await toggleButton.click();
+  await settle();
+  await expect(nav).toBeVisible();
+  expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await settle();
+  let editorBox = await editor.boundingBox();
+  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await content.boundingBox()).width - 740)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 630)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await toggleButton.boundingBox()).x - 272)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 760, height: 900 });
+  await settle();
+  await expect(nav).toBeVisible();
+  const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.width - 260)).toBeLessThanOrEqual(2);
+  expect(await editor.evaluate((el) => getComputedStyle(el).marginLeft)).toBe("0px");
+  expect(Math.abs((await content.boundingBox()).width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
+  const toggleBox = await toggleButton.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await settle();
+  expect(Math.abs((await content.boundingBox()).width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await toggleButton.boundingBox()).x - 272)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("19. títulos longos quebram linhas no sidebar sem overflow horizontal", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  const noSpace = "A".repeat(200);
+  const withSpaces = Array.from({ length: 20 }, (_, i) => `palavra${i + 1}`).join(" ");
+  const lines = [`# ${noSpace}`, `## ${withSpaces}`];
+  for (let i = 1; i <= 40; i++) lines.push(`# Título ${i}`);
+  await replaceDoc(page, lines.join("\n\n"));
+  const nav = outline(page);
+  await toggle(page).click();
+  await expect(nav).toBeVisible();
+  await page.waitForTimeout(350);
+
+  const noSpaceItem = nav.locator(".outline-item").nth(0);
+  const spacedItem = nav.locator(".outline-item").nth(1);
+  const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.width - 260)).toBeLessThanOrEqual(2);
+
+  expect(await noSpaceItem.textContent()).toBe(noSpace);
+  const noSpaceBox = await noSpaceItem.boundingBox();
+  expect(noSpaceBox.height).toBeGreaterThan(40);
+  expect(noSpaceBox.x + noSpaceBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+  const styles = await noSpaceItem.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { textOverflow: s.textOverflow, whiteSpace: s.whiteSpace };
+  });
+  expect(styles.textOverflow).not.toBe("ellipsis");
+  expect(styles.whiteSpace).not.toBe("nowrap");
+  const navOverflow = await nav.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    overflowY: getComputedStyle(el).overflowY,
+  }));
+  expect(navOverflow.scrollWidth).toBeLessThanOrEqual(navOverflow.clientWidth);
+  expect(navOverflow.scrollHeight).toBeGreaterThan(navOverflow.clientHeight);
+  expect(navOverflow.overflowY).toBe("auto");
+
+  const spacedBox = await spacedItem.boundingBox();
+  expect(spacedBox.height).toBeGreaterThan(30);
+  expect(spacedBox.x + spacedBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+
+  const wideItems = await nav.locator(".outline-item").evaluateAll((items) => {
+    const navRect = document.querySelector("#outline").getBoundingClientRect();
+    return items.filter((item) => item.getBoundingClientRect().right > navRect.right + 1).length;
+  });
+  expect(wideItems).toBe(0);
+
+  const lastItem = nav.locator(".outline-item").last();
+  await lastItem.scrollIntoViewIfNeeded();
+  const lastBox = await lastItem.boundingBox();
+  expect(lastBox.y).toBeGreaterThanOrEqual(0);
+  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(900);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
