@@ -1,0 +1,114 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+export const fileUrl = pathToFileURL(path.resolve("index.html")).href;
+
+export async function openEditor(page) {
+  await page.goto(fileUrl);
+  await page.locator(".cm-content").click();
+}
+
+export async function replaceDoc(page, text) {
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText(text);
+}
+
+export async function readClipboard(page) {
+  return (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+}
+
+export async function installDropStub(page) {
+  await page.evaluate(() => {
+    window.__writes = [];
+    window.__permission = "prompt";
+    window.__requestResult = "granted";
+    window.__permissionRequests = 0;
+    window.__failRead = false;
+    window.__failWrites = false;
+    window.__writeDelayMs = 0;
+    window.__activeWrites = 0;
+    window.__maxConcurrentWrites = 0;
+
+    const delay = () =>
+      window.__writeDelayMs > 0
+        ? new Promise((resolve) => setTimeout(resolve, window.__writeDelayMs))
+        : Promise.resolve();
+
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: async function () {
+        const file = this.getAsFile();
+        if (!file) return null;
+        return {
+          kind: "file",
+          name: file.name,
+          queryPermission: async () => window.__permission,
+          requestPermission: async () => {
+            window.__permissionRequests++;
+            window.__permission = window.__requestResult;
+            return window.__permission;
+          },
+          getFile: async () => {
+            if (window.__failRead) throw new Error("read");
+            return file;
+          },
+          createWritable: async () => {
+            window.__activeWrites++;
+            window.__maxConcurrentWrites = Math.max(window.__maxConcurrentWrites, window.__activeWrites);
+            let text = "";
+            let done = false;
+            const release = () => {
+              if (done) return;
+              done = true;
+              window.__activeWrites--;
+            };
+            return {
+              write: async (value) => {
+                await delay();
+                if (window.__failWrites) throw new Error("write");
+                text = value;
+              },
+              close: async () => {
+                try {
+                  await delay();
+                  if (window.__failWrites) throw new Error("write");
+                  window.__writes.push({ name: file.name, text });
+                } finally {
+                  release();
+                }
+              },
+              abort: async () => {
+                release();
+              },
+            };
+          },
+        };
+      },
+    });
+  });
+}
+
+export async function disableFsa(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: undefined,
+    });
+  });
+}
+
+export async function dropFiles(page, files) {
+  await page.evaluate((entries) => {
+    const dataTransfer = new DataTransfer();
+    for (const { name, content } of entries) {
+      dataTransfer.items.add(new File([content], name, { type: "text/markdown" }));
+    }
+    document
+      .querySelector(".cm-content")
+      .dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+  }, files);
+}
+
+export async function dropFile(page, name, content) {
+  await dropFiles(page, [{ name, content }]);
+}
