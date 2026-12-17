@@ -180,3 +180,42 @@ test("5. contador some quando não cabe ao lado do índice e volta quando o espa
   await expect(count).toHaveText("3 linhas · 13 caracteres");
   expect(errors).toEqual([]);
 });
+
+test("6. contador some em push estreito e volta ao fechar com header deslocado", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const count = counter(page);
+  await expect(count).toHaveText("3 linhas · 13 caracteres");
+  await expect(count).toBeVisible();
+
+  const dragHandle = async (fromX, toX) => {
+    await page.mouse.move(fromX, 450);
+    await page.mouse.down();
+    await page.mouse.move(toX, 450, { steps: 8 });
+    await page.mouse.up();
+  };
+  await page.getByRole("button", { name: "Índice" }).click();
+  await page.getByRole("button", { name: "Tarefas" }).click();
+  await dragHandle(260, 400);
+  await dragHandle(740, 640);
+  await expect
+    .poll(async () => (await page.locator("#topbar").boundingBox()).width, { timeout: 2000 })
+    .toBeLessThanOrEqual(242);
+  const headerBox = await page.locator("#topbar").boundingBox();
+  expect(Math.abs(headerBox.width - 240)).toBeLessThanOrEqual(2);
+  await expect(count).toBeHidden();
+
+  await page.getByRole("button", { name: "Tarefas" }).click();
+  await page.waitForTimeout(350);
+  await expect(count).toBeVisible();
+  const headerAfter = await page.locator("#topbar").boundingBox();
+  const countBox = await count.boundingBox();
+  const toggleBox = await page.locator("#outline-toggle").boundingBox();
+  expect(countBox.x).toBeGreaterThanOrEqual(toggleBox.x + toggleBox.width);
+  expect(Math.abs(headerAfter.x - 400)).toBeLessThanOrEqual(2);
+  expect(Math.abs(headerAfter.width - 600)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

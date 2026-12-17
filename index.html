@@ -1456,7 +1456,6 @@
 
     const outlineNav = document.getElementById("outline");
     const outlineToggle = document.getElementById("outline-toggle");
-    const topbarEl = document.getElementById("topbar");
     const docCount = document.getElementById("doc-count");
     const copyButtonEl = document.getElementById("copy");
     let docCountWidth = 0;
@@ -1528,7 +1527,12 @@
 
     function fitDocCount() {
       const minWidth = 52 + 160 + 8 + docCountWidth + 8 + copyButtonEl.offsetWidth + 8 + tasksToggle.offsetWidth + 16;
-      const headerWidth = topbarEl.clientWidth;
+      const headerWidth =
+        document.body.dataset.layout === "push"
+          ? window.innerWidth -
+            (outlineNav.classList.contains("open") ? outlineWidth : 0) -
+            (tasksNav.classList.contains("open") ? tasksWidth : 0)
+          : window.innerWidth;
       docCount.style.display = window.innerWidth < minWidth || headerWidth < minWidth ? "none" : "flex";
     }
 
