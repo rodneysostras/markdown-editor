@@ -1187,7 +1187,7 @@
         const openWidths = [outlineOpen ? outlineWidth : null, tasksOpen ? tasksWidth : null].filter(
           (value) => value !== null,
         );
-        const centered = openWidths.length > 0 && (vw - COLUMN_MAX) / 2 >= Math.max(...openWidths);
+        const centered = openWidths.length === 0 || (vw - COLUMN_MAX) / 2 >= Math.max(...openWidths);
         body.dataset.layout = centered ? "gutter" : "push";
       }
       document.documentElement.style.setProperty("--outline-w", outlineWidth + "px");
@@ -1242,6 +1242,7 @@
       };
       handle.addEventListener("pointerup", finish);
       handle.addEventListener("pointercancel", finish);
+      handle.addEventListener("lostpointercapture", finish);
 
       handle.addEventListener("dblclick", () => {
         setWidth(MIN_W);
@@ -1249,6 +1250,7 @@
       });
 
       handle.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
         let delta = 0;
         if (side === "outline") {
           if (event.key === "ArrowRight") delta = 16;

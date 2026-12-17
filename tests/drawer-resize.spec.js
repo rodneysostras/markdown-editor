@@ -87,6 +87,7 @@ test("1. alças ocultas/visíveis e centradas", async ({ page }) => {
   await expect(tasksHandle).toBeHidden();
   await expect(outlineHandle).toHaveAttribute("tabindex", "-1");
   await expect(tasksHandle).toHaveAttribute("tabindex", "-1");
+  expect(await layout(page)).toBe("gutter");
 
   await toggleOutline(page).click();
   await settle(page);
@@ -109,6 +110,7 @@ test("1. alças ocultas/visíveis e centradas", async ({ page }) => {
   await settle(page);
   await expect(outlineHandle).toBeHidden();
   await expect(outlineHandle).toHaveAttribute("tabindex", "-1");
+  expect(await layout(page)).toBe("gutter");
 
   await toggleTasks(page).click();
   await settle(page);
@@ -127,6 +129,7 @@ test("1. alças ocultas/visíveis e centradas", async ({ page }) => {
   await settle(page);
   await expect(tasksHandle).toBeHidden();
   await expect(tasksHandle).toHaveAttribute("tabindex", "-1");
+  expect(await layout(page)).toBe("gutter");
   expect(errors).toEqual([]);
 });
 
