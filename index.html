@@ -4,6 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Markdown</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#fffdf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1e1e1e" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Markdown">
+  <script>
+    if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (hadController) return;
+        try {
+          if (sessionStorage.getItem("pwa-reloaded")) return;
+          sessionStorage.setItem("pwa-reloaded", "1");
+        } catch { return; }
+        location.reload();
+      });
+      fetch("./sw.js", { cache: "no-store" })
+        .then(async (res) => {
+          const type = res.headers.get("content-type") || "";
+          const isScript = res.ok && /(?:java|ecma)script/i.test(type);
+          if (res.body) await res.body.cancel().catch(() => {});
+          if (!isScript) return;
+          return navigator.serviceWorker.register("./sw.js");
+        })
+        .catch(() => {});
+    }
+  </script>
   <style>
     :root {
       color-scheme: light dark;
