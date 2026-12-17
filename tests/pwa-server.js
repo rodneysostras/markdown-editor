@@ -12,7 +12,7 @@ const MIME = {
   ".png": "image/png",
 };
 
-export async function startStaticServer() {
+export async function startStaticServer({ serviceWorker = true } = {}) {
   const server = http.createServer(async (req, res) => {
     const send = (status, headers, body) => {
       res.writeHead(status, { "Cache-Control": "no-store", ...headers });
@@ -37,6 +37,10 @@ export async function startStaticServer() {
       }
       let rel = pathname.slice("/app/".length);
       if (rel === "") rel = "index.html";
+      if (!serviceWorker && rel === "sw.js") {
+        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        return;
+      }
       if (rel.split("/").includes("..")) {
         send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
         return;
