@@ -298,3 +298,25 @@ test("8. smoke real com Mermaid da CDN renderiza fluxograma", async ({ page }) =
   expect(await readClipboard(page)).toBe(doc);
   expect(errors).toEqual([]);
 });
+
+test("9. sem bloco mermaid não baixa o CDN", async ({ page }) => {
+  const errors = collectErrors(page);
+  let mermaidRequests = 0;
+  await page.route(/mermaid@13\.0\.0\/dist\/mermaid\.esm\.min\.mjs/, async (route) => {
+    mermaidRequests++;
+    await route.abort();
+  });
+  await openEditor(page);
+  const doc = ["```js", "const x = 1;", "```", "", "texto comum", "", "fim"].join("\n");
+  await replaceDoc(page, doc);
+  await page.keyboard.press("Control+End");
+
+  await expect(page.locator("pre.cm-code-block code")).toHaveText("const x = 1;");
+  await expect(page.locator("pre.cm-code-block .cm-code-lang")).toHaveText("js");
+  await page.waitForTimeout(250);
+
+  expect(await page.locator(".cm-mermaid-block").count()).toBe(0);
+  expect(mermaidRequests).toBe(0);
+  expect(await page.evaluate(() => typeof window.__mermaid)).toBe("undefined");
+  expect(errors).toEqual([]);
+});
