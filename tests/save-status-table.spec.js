@@ -265,26 +265,28 @@ test("9. status alinhado ao toggle e escondido quando vazio", async ({ page }) =
       statusBox.y + statusBox.height / 2 - (toggleBox.y + toggleBox.height / 2),
     );
   };
-  const expectStatusInHeader = async () => {
+  const expectStatusInHeader = async (expectedHeaderX) => {
+    const headerBox = await page.locator("#topbar").boundingBox();
     const statusBox = await status(page).boundingBox();
     const toggleBox = await toggle.boundingBox();
     const topRightBox = await page.locator("#top-right").boundingBox();
-    expect(Math.abs(statusBox.x - 52)).toBeLessThanOrEqual(2);
+    expect(Math.abs(headerBox.x - expectedHeaderX)).toBeLessThanOrEqual(2);
+    expect(Math.abs(statusBox.x - (headerBox.x + 52))).toBeLessThanOrEqual(2);
     expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(topRightBox.x + 1);
+    expect(topRightBox.x + topRightBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
     expect(statusBox.y).toBeGreaterThanOrEqual(0);
     expect(statusBox.y + statusBox.height).toBeLessThanOrEqual(48);
-    expect(toggleBox.x).toBeGreaterThanOrEqual(10);
-    expect(toggleBox.x).toBeLessThanOrEqual(14);
+    expect(Math.abs(toggleBox.x - (headerBox.x + 12))).toBeLessThanOrEqual(2);
     expect(toggleBox.y).toBeGreaterThanOrEqual(0);
     expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(48);
   };
   expect(await centerDiff()).toBeLessThanOrEqual(1);
-  await expectStatusInHeader();
+  await expectStatusInHeader(0);
   await toggle.click();
   await page.waitForTimeout(300);
   await expect(status(page)).toBeVisible();
   expect(await centerDiff()).toBeLessThanOrEqual(1);
-  await expectStatusInHeader();
+  await expectStatusInHeader(260);
   const openOutline = await page.locator("#outline").boundingBox();
   expect(Math.abs(openOutline.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(openOutline.y + openOutline.height - 700)).toBeLessThanOrEqual(2);
@@ -293,11 +295,12 @@ test("9. status alinhado ao toggle e escondido quando vazio", async ({ page }) =
   await page.waitForTimeout(300);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await centerDiff()).toBeLessThanOrEqual(1);
+  await expectStatusInHeader(0);
   await toggle.click();
   await page.waitForTimeout(300);
   await expect(status(page)).toBeVisible();
   expect(await centerDiff()).toBeLessThanOrEqual(1);
-  await expectStatusInHeader();
+  await expectStatusInHeader(0);
   await toggle.click();
   await openEditor(page);
   await expect(status(page)).toBeHidden();

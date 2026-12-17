@@ -143,14 +143,19 @@ test("4. contador acompanha o grupo do topo direito quando tarefas abre e contin
   expect(Math.abs(drawerBox.y + drawerBox.height - 800)).toBeLessThanOrEqual(2);
   const firstTaskItem = await page.locator("#tasks .tasks-item").first().boundingBox();
   expect(firstTaskItem.y).toBeGreaterThanOrEqual(48);
+  const headerBox = await page.locator("#topbar").boundingBox();
+  expect(Math.abs(headerBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(headerBox.x + headerBox.width - 740)).toBeLessThanOrEqual(2);
   const afterCount = await count.boundingBox();
   const afterCopy = await copy.boundingBox();
-  expect(Math.abs(afterCopy.x - beforeCopy.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(afterCount.x - beforeCount.x)).toBeLessThanOrEqual(2);
+  expect(afterCopy.x).toBeLessThan(beforeCopy.x);
+  expect(Math.abs(afterCount.x - beforeCount.x - (afterCopy.x - beforeCopy.x))).toBeLessThanOrEqual(2);
   expect(afterCount.x + afterCount.width).toBeLessThanOrEqual(afterCopy.x);
   for (const box of [afterCount, afterCopy]) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(49);
+    expect(box.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
   }
   expect(Math.abs((await centerY(count)) - (await centerY(copy)))).toBeLessThanOrEqual(1);
   await expect(count).toBeVisible();

@@ -75,3 +75,44 @@ test("2. drawers e alças vão do topo até embaixo, header sem borda e editor c
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("3. em push o header é deslocado junto com o editor e não cobre o drawer", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const header = page.locator("#topbar");
+  const toggle = page.locator("#outline-toggle");
+  const copy = page.locator("#copy");
+  const tasksToggle = page.locator("#tasks-toggle");
+
+  let box = await header.boundingBox();
+  expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.width - 1000)).toBeLessThanOrEqual(1);
+
+  await toggle.click();
+  await page.waitForTimeout(350);
+  box = await header.boundingBox();
+  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x + box.width - 1000)).toBeLessThanOrEqual(2);
+  let toggleBox = await toggle.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(260);
+  const outlineBox = await page.locator("#outline").boundingBox();
+  expect(Math.abs(outlineBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(outlineBox.y + outlineBox.height - 800)).toBeLessThanOrEqual(2);
+  await expect(tasksToggle).toBeVisible();
+
+  await page.getByRole("button", { name: "Tarefas" }).click();
+  await page.waitForTimeout(350);
+  box = await header.boundingBox();
+  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x + box.width - 740)).toBeLessThanOrEqual(2);
+  toggleBox = await toggle.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(260);
+  const copyBox = await copy.boundingBox();
+  const tasksToggleBox = await tasksToggle.boundingBox();
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(740);
+  expect(tasksToggleBox.x + tasksToggleBox.width).toBeLessThanOrEqual(740);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

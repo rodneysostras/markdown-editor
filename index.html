@@ -101,7 +101,11 @@
       padding: 0 16px 0 12px;
       background: var(--bg);
       box-sizing: border-box;
+      transition: margin-left 0.18s ease, margin-right 0.18s ease;
     }
+
+    body[data-layout="push"].outline-open header#topbar { margin-left: var(--outline-w, 260px); }
+    body[data-layout="push"].tasks-open header#topbar { margin-right: var(--tasks-w, 260px); }
 
     #topbar-left {
       flex: 1 1 auto;
@@ -324,7 +328,8 @@
     body.resizing { cursor: col-resize; user-select: none; }
     body.resizing #outline,
     body.resizing #tasks,
-    body.resizing #editor { transition: none !important; }
+    body.resizing #editor,
+    body.resizing #topbar { transition: none !important; }
 
     .outline-tree {
       list-style: none;
@@ -1451,6 +1456,7 @@
 
     const outlineNav = document.getElementById("outline");
     const outlineToggle = document.getElementById("outline-toggle");
+    const topbarEl = document.getElementById("topbar");
     const docCount = document.getElementById("doc-count");
     const copyButtonEl = document.getElementById("copy");
     let docCountWidth = 0;
@@ -1522,7 +1528,8 @@
 
     function fitDocCount() {
       const minWidth = 52 + 160 + 8 + docCountWidth + 8 + copyButtonEl.offsetWidth + 8 + tasksToggle.offsetWidth + 16;
-      docCount.style.display = window.innerWidth < minWidth ? "none" : "flex";
+      const headerWidth = topbarEl.clientWidth;
+      docCount.style.display = window.innerWidth < minWidth || headerWidth < minWidth ? "none" : "flex";
     }
 
     function attachResize(handle, side) {
