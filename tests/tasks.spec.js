@@ -21,6 +21,24 @@ function filler(prefix, count) {
   return Array.from({ length: count }, (_, i) => `${prefix} ${i + 1}.`);
 }
 
+const settle = (page) => page.waitForTimeout(350);
+const centerX = async (locator) => {
+  const box = await locator.boundingBox();
+  return box.x + box.width / 2;
+};
+const editorMargins = (page) =>
+  page.locator("#editor").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { left: style.marginLeft, right: style.marginRight };
+  });
+const noHorizontalScroll = (page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const expectBox = async (locator, left, right) => {
+  const box = await locator.boundingBox();
+  expect(Math.abs(box.x - left)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x + box.width - right)).toBeLessThanOrEqual(2);
+};
+
 function taskRow(page, label) {
   return page
     .locator("#tasks .tasks-task")
@@ -606,5 +624,470 @@ test("10. abrir tarefas tira foco do conteúdo e limpa preview; refocar restaura
   await page.locator(".cm-content").click();
   await page.keyboard.press("Control+Home");
   await expect(heading).toHaveText("# Título");
+  expect(errors).toEqual([]);
+});
+
+test("11. topo direito mantém #copy e #tasks-toggle fora do drawer aberto", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openEditor(page);
+  const doc = "# Um\n\n- [ ] a";
+  await installDropStub(page);
+  await dropFile(page, "notas.md", doc);
+  await expect(page.locator("#status")).toHaveText("notas.md · Salvo");
+  const nav = tasks(page);
+  const toggleButton = toggleTasks(page);
+  const copy = page.locator("#copy");
+  const topRight = page.locator("#top-right");
+
+  await expect(toggleButton).toBeVisible();
+  await expect(copy).toBeVisible();
+  let toggleBox = await toggleButton.boundingBox();
+  expect(Math.abs(toggleBox.width - 28)).toBeLessThanOrEqual(1);
+  expect(Math.abs(toggleBox.height - 28)).toBeLessThanOrEqual(1);
+  let copyBox = await copy.boundingBox();
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(1000);
+  expect(await topRight.evaluate((el) => getComputedStyle(el).right)).toBe("16px");
+  const statusBox = await page.locator("#status").boundingBox();
+  const outlineToggleBox = await page.locator("#outline-toggle").boundingBox();
+  expect(statusBox.x).toBeGreaterThanOrEqual(outlineToggleBox.x + outlineToggleBox.width);
+  expect(
+    Math.abs(statusBox.y + statusBox.height / 2 - (outlineToggleBox.y + outlineToggleBox.height / 2)),
+  ).toBeLessThanOrEqual(2);
+
+  await toggleButton.click();
+  await settle(page);
+  await expect(nav).toBeVisible();
+  const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.x - 740)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.x + navBox.width - 1000)).toBeLessThanOrEqual(2);
+  toggleBox = await toggleButton.boundingBox();
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(navBox.x - 6);
+  expect(await topRight.evaluate((el) => getComputedStyle(el).right)).toBe("272px");
+  await expect(copy).toBeVisible();
+  copyBox = await copy.boundingBox();
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(navBox.x);
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  await toggleButton.click();
+  await settle(page);
+  await expect(nav).toBeHidden();
+  toggleBox = await toggleButton.boundingBox();
+  copyBox = await copy.boundingBox();
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  expect(Math.abs(toggleBox.x + toggleBox.width - (1000 - 16))).toBeLessThanOrEqual(2);
+  expect(await topRight.evaluate((el) => getComputedStyle(el).right)).toBe("16px");
+  expect(errors).toEqual([]);
+});
+
+test("12. layout largo 1440px mantém a coluna centralizada com qualquer combinação", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const content = page.locator(".cm-content");
+  const outlineNav = page.locator("#outline");
+  const outlineToggle = page.getByRole("button", { name: "Índice" });
+  const tasksNav = tasks(page);
+  const tasksToggle = toggleTasks(page);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+
+  const expectWideColumn = async () => {
+    const box = await content.boundingBox();
+    expect(Math.abs(box.width - 820)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await centerX(content)) - 720)).toBeLessThanOrEqual(2);
+    expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+    expect(await noHorizontalScroll(page)).toBe(true);
+  };
+
+  await expect(outlineNav).toBeHidden();
+  await expect(tasksNav).toBeHidden();
+  await expectWideColumn();
+
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expect(tasksNav).toBeHidden();
+  await expectBox(outlineNav, 0, 260);
+  await expectWideColumn();
+  let box = await content.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(260);
+
+  await outlineToggle.click();
+  await settle(page);
+  await tasksToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeHidden();
+  await expect(tasksNav).toBeVisible();
+  await expectBox(tasksNav, 1180, 1440);
+  await expectWideColumn();
+  box = await content.boundingBox();
+  expect(Math.abs(box.x - 310)).toBeLessThanOrEqual(2);
+  expect(box.x + box.width).toBeLessThanOrEqual(1180);
+
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expect(tasksNav).toBeVisible();
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 1180, 1440);
+  await expectWideColumn();
+  box = await content.boundingBox();
+  expect(Math.abs(box.x - 310)).toBeLessThanOrEqual(2);
+  expect(box.x).toBeGreaterThanOrEqual(260);
+  expect(box.x + box.width).toBeLessThanOrEqual(1180);
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeHidden();
+  await expect(outlineNav).toBeVisible();
+  await expect(outlineNav).toHaveClass(/\bopen\b/);
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tasksToggle).toHaveAttribute("aria-expanded", "false");
+  expect(
+    await page.locator("body").evaluate((el) => ({
+      outline: el.classList.contains("outline-open"),
+      tasks: el.classList.contains("tasks-open"),
+    })),
+  ).toEqual({ outline: true, tasks: false });
+  await expectWideColumn();
+  expect(errors).toEqual([]);
+});
+
+test("13. layout médio 1000px empurra simetricamente para cada drawer", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const editor = page.locator("#editor");
+  const content = page.locator(".cm-content");
+  const outlineNav = page.locator("#outline");
+  const outlineToggle = page.getByRole("button", { name: "Índice" });
+  const tasksNav = tasks(page);
+  const tasksToggle = toggleTasks(page);
+  const copy = page.locator("#copy");
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeVisible();
+  let editorBox = await editor.boundingBox();
+  expect(Math.abs(editorBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(editorBox.width - 740)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "260px" });
+  let contentBox = await content.boundingBox();
+  expect(Math.abs(contentBox.width - 740)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 370)).toBeLessThanOrEqual(2);
+  expect(contentBox.x + contentBox.width).toBeLessThanOrEqual(740);
+  await expectBox(tasksNav, 740, 1000);
+  let toggleBox = await tasksToggle.boundingBox();
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(740 - 6);
+  await expect(copy).toBeVisible();
+  let copyBox = await copy.boundingBox();
+  expect(copyBox.x).toBeGreaterThanOrEqual(0);
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(740);
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeHidden();
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expectBox(outlineNav, 0, 260);
+  editorBox = await editor.boundingBox();
+  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(editorBox.width - 740)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "260px", right: "0px" });
+  contentBox = await content.boundingBox();
+  expect(Math.abs(contentBox.width - 740)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 630)).toBeLessThanOrEqual(2);
+  expect(contentBox.x).toBeGreaterThanOrEqual(260);
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeVisible();
+  await expect(outlineNav).toBeVisible();
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 740, 1000);
+  editorBox = await editor.boundingBox();
+  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(editorBox.width - 480)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "260px", right: "260px" });
+  contentBox = await content.boundingBox();
+  expect(Math.abs(contentBox.width - 480)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 500)).toBeLessThanOrEqual(2);
+  expect(contentBox.x).toBeGreaterThanOrEqual(260);
+  expect(contentBox.x + contentBox.width).toBeLessThanOrEqual(740);
+  toggleBox = await tasksToggle.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(260);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(740 - 6);
+  await expect(copy).toBeVisible();
+  copyBox = await copy.boundingBox();
+  expect(copyBox.x).toBeGreaterThanOrEqual(260);
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("14. layout pequeno 760px usa drawers sobrepostos sem deslocar a coluna", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 760, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const editor = page.locator("#editor");
+  const content = page.locator(".cm-content");
+  const outlineNav = page.locator("#outline");
+  const outlineToggle = page.getByRole("button", { name: "Índice" });
+  const tasksNav = tasks(page);
+  const tasksToggle = toggleTasks(page);
+
+  let contentBox = await content.boundingBox();
+  expect(Math.abs(contentBox.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 380)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeVisible();
+  await expectBox(tasksNav, 500, 760);
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+  contentBox = await content.boundingBox();
+  expect(Math.abs(contentBox.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 380)).toBeLessThanOrEqual(2);
+  let toggleBox = await tasksToggle.boundingBox();
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(500 - 6);
+  expect(toggleBox.x).toBeGreaterThanOrEqual(0);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeHidden();
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await tasksToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expect(tasksNav).toBeVisible();
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 500, 760);
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+  contentBox = await content.boundingBox();
+  expect(Math.abs(contentBox.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 380)).toBeLessThanOrEqual(2);
+  const outlineToggleBox = await outlineToggle.boundingBox();
+  expect(Math.abs(outlineToggleBox.x - 272)).toBeLessThanOrEqual(2);
+  toggleBox = await tasksToggle.boundingBox();
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(500 - 6);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeHidden();
+  await expect(outlineNav).toBeVisible();
+  await expect(outlineNav).toHaveClass(/\bopen\b/);
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeHidden();
+  expect(await noHorizontalScroll(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("15. redimensionar entre as faixas com ambos os drawers abertos converge", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const content = page.locator(".cm-content");
+  const outlineNav = page.locator("#outline");
+  const outlineToggle = page.getByRole("button", { name: "Índice" });
+  const tasksNav = tasks(page);
+  const tasksToggle = toggleTasks(page);
+
+  await outlineToggle.click();
+  await tasksToggle.click();
+  await settle(page);
+
+  const expectOpenDrawers = async () => {
+    await expect(outlineNav).toBeVisible();
+    await expect(tasksNav).toBeVisible();
+    await expect(outlineNav).toHaveClass(/\bopen\b/);
+    await expect(tasksNav).toHaveClass(/\bopen\b/);
+    expect(
+      await page.locator("body").evaluate((el) => ({
+        outline: el.classList.contains("outline-open"),
+        tasks: el.classList.contains("tasks-open"),
+      })),
+    ).toEqual({ outline: true, tasks: true });
+    expect(await noHorizontalScroll(page)).toBe(true);
+  };
+
+  await expectOpenDrawers();
+  expect(Math.abs((await content.boundingBox()).width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 720)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 1180, 1440);
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await settle(page);
+  await expectOpenDrawers();
+  let editorBox = await page.locator("#editor").boundingBox();
+  expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "260px", right: "260px" });
+  expect(Math.abs((await content.boundingBox()).width - 480)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 500)).toBeLessThanOrEqual(2);
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 740, 1000);
+
+  await page.setViewportSize({ width: 760, height: 900 });
+  await settle(page);
+  await expectOpenDrawers();
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+  expect(Math.abs((await content.boundingBox()).width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 380)).toBeLessThanOrEqual(2);
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 500, 760);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await settle(page);
+  await expectOpenDrawers();
+  expect(Math.abs((await content.boundingBox()).width - 820)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centerX(content)) - 720)).toBeLessThanOrEqual(2);
+  expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
+  await expectBox(outlineNav, 0, 260);
+  await expectBox(tasksNav, 1180, 1440);
+  expect(errors).toEqual([]);
+});
+
+test("16. Escape combinado fecha o drawer focado ou todos, sem interferir no diálogo", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const outlineNav = page.locator("#outline");
+  const outlineToggle = page.getByRole("button", { name: "Índice" });
+  const tasksNav = tasks(page);
+  const tasksToggle = toggleTasks(page);
+
+  await outlineToggle.click();
+  await tasksToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expect(tasksNav).toBeVisible();
+
+  const taskItem = tasksNav.locator(".tasks-item").first();
+  await taskItem.focus();
+  await expect(taskItem).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(tasksNav).toBeHidden();
+  await expect(outlineNav).toBeVisible();
+  await expect(outlineNav).toHaveClass(/\bopen\b/);
+  await expect(tasksToggle).toBeFocused();
+  await expect(tasksToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "true");
+
+  const outlineItem = outlineNav.locator(".outline-item").first();
+  await outlineItem.focus();
+  await expect(outlineItem).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(outlineNav).toBeHidden();
+  await expect(outlineToggle).toBeFocused();
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(tasksNav).toBeHidden();
+
+  await outlineToggle.click();
+  await tasksToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expect(tasksNav).toBeVisible();
+  const copy = page.locator("#copy");
+  await copy.focus();
+  await expect(copy).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(outlineNav).toBeHidden();
+  await expect(tasksNav).toBeHidden();
+  await expect(copy).toBeFocused();
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(tasksToggle).toHaveAttribute("aria-expanded", "false");
+
+  await installDropStub(page);
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await dropFile(page, "notas.md", "# Arquivo");
+  const dialog = page.locator("#unsaved-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(outlineNav).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(outlineNav).toBeVisible();
+  await expect(outlineNav).toHaveClass(/\bopen\b/);
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tasksNav).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(outlineNav).toBeHidden();
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "false");
+  expect(errors).toEqual([]);
+});
+
+test("17. Escape com apenas o índice aberto mantém foco no toggle", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um");
+  const outlineNav = page.locator("#outline");
+  const outlineToggle = page.getByRole("button", { name: "Índice" });
+  const tasksNav = tasks(page);
+
+  await outlineToggle.click();
+  await settle(page);
+  await expect(outlineNav).toBeVisible();
+  await expect(outlineNav).toHaveClass(/\bopen\b/);
+  await expect(outlineToggle).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(outlineNav).toBeHidden();
+  await expect(outlineNav).not.toHaveClass(/\bopen\b/);
+  await expect(outlineToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(outlineToggle).toBeFocused();
+  await expect(tasksNav).toBeHidden();
+  expect(await page.locator("body").evaluate((el) => el.classList.contains("outline-open"))).toBe(false);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("18. copiar com tarefas aberto em 1000px permanece clicável e copia o doc exato", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openEditor(page);
+  const text = "# Um\n\n- [ ] a\n\n**f**";
+  await replaceDoc(page, text);
+  const tasksNav = tasks(page);
+  const tasksToggle = toggleTasks(page);
+  const copy = page.locator("#copy");
+
+  await tasksToggle.click();
+  await settle(page);
+  await expect(tasksNav).toBeVisible();
+  await expect(copy).toBeVisible();
+  const copyBox = await copy.boundingBox();
+  const toggleBox = await tasksToggle.boundingBox();
+  expect(copyBox.x).toBeGreaterThanOrEqual(0);
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(740);
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(740 - 6);
+
+  await copy.click();
+  await expect(copy).toHaveText("Copiado");
+  expect(await readClipboard(page)).toBe(text);
+  await expect(copy).toHaveText("Copiar markdown", { timeout: 3000 });
+  await expect(tasksNav).toBeVisible();
   expect(errors).toEqual([]);
 });

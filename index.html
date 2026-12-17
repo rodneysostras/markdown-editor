@@ -231,16 +231,17 @@
 
     @media (min-width: 769px) and (max-width: 1339px) {
       body.outline-open #editor { margin-left: 260px; }
+      body.tasks-open #editor { margin-right: 260px; }
     }
 
     @media (min-width: 1340px) {
-      body.outline-open #editor { margin-left: 0; }
+      #editor { margin-left: 0; margin-right: 0; }
     }
 
     @media (max-width: 768px) {
-      #outline { width: min(260px, 100vw - 48px); }
-      #tasks { width: min(260px, 100vw - 48px); }
-      body.outline-open #editor { margin-left: 0; }
+      #outline, #tasks { width: min(260px, 100vw - 48px); }
+      body.outline-open #editor,
+      body.tasks-open #editor { margin-left: 0; margin-right: 0; }
     }
 
     .outline-tree {
