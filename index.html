@@ -18,6 +18,11 @@
       --border: rgba(127, 127, 127, 0.28);
       --muted: #57606a;
       --accent: #0969da;
+      --alert-note: #0969da;
+      --alert-tip: #1a7f37;
+      --alert-important: #8250df;
+      --alert-warning: #9a6700;
+      --alert-caution: #cf222e;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --outline-w: 260px;
       --tasks-w: 260px;
@@ -36,6 +41,11 @@
         --border: rgba(255, 255, 255, 0.18);
         --muted: #8b949e;
         --accent: #7aa2f7;
+        --alert-note: #4493f8;
+        --alert-tip: #3fb950;
+        --alert-important: #ab7df8;
+        --alert-warning: #d29922;
+        --alert-caution: #f85149;
       }
     }
 
@@ -468,6 +478,33 @@
     }
     .cm-line.cm-blockquote-2 { padding-left: 28px; }
     .cm-line.cm-blockquote-3 { padding-left: 42px; }
+    .cm-line.cm-blockquote.cm-alert {
+      border-left-width: 4px;
+      border-left-color: var(--alert-color);
+      color: var(--fg);
+      padding-left: 14px;
+    }
+    .cm-line.cm-alert.cm-alert-note { --alert-color: var(--alert-note); }
+    .cm-line.cm-alert.cm-alert-tip { --alert-color: var(--alert-tip); }
+    .cm-line.cm-alert.cm-alert-important { --alert-color: var(--alert-important); }
+    .cm-line.cm-alert.cm-alert-warning { --alert-color: var(--alert-warning); }
+    .cm-line.cm-alert.cm-alert-caution { --alert-color: var(--alert-caution); }
+    .cm-line.cm-alert-header { padding-top: 4px; }
+    .cm-line.cm-alert-end { padding-bottom: 6px; }
+    .cm-alert-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--alert-color);
+    }
+    .cm-alert-icon {
+      flex: none;
+      display: inline-block;
+      fill: currentColor;
+      vertical-align: middle;
+    }
     .cm-code-block {
       font-family: var(--mono);
       background: var(--code-bg);
@@ -560,6 +597,99 @@
     function getTree(state) {
       return ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
     }
+
+    const ALERT_LABELS = { NOTE: "Nota", TIP: "Dica", IMPORTANT: "Importante", WARNING: "Aviso", CAUTION: "Cuidado" };
+    const ALERT_MARKER_RE = /^ {0,3}>[ \t]*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$/i;
+
+    function findAlerts(state) {
+      const doc = state.doc;
+      const alerts = [];
+      const cursor = getTree(state).cursor();
+      const visit = () => {
+        const node = cursor.node;
+        if (node.name === "Blockquote" && node.parent?.name === "Document") {
+          const firstLine = doc.lineAt(node.from);
+          const match = ALERT_MARKER_RE.exec(firstLine.text);
+          if (match) {
+            const typeUpper = match[1].toUpperCase();
+            const lastLineNumber = doc.lineAt(Math.max(node.from, node.to - 1)).number;
+            let hasContent = false;
+            for (let n = firstLine.number + 1; n <= lastLineNumber; n++) {
+              if (doc.line(n).text.replace(/^ {0,3}>[ \t]?/, "").trim() !== "") {
+                hasContent = true;
+                break;
+              }
+            }
+            if (hasContent) {
+              const markerFrom = firstLine.from + firstLine.text.toLowerCase().indexOf("[!");
+              alerts.push({
+                blockFrom: node.from,
+                blockTo: node.to,
+                typeUpper,
+                typeLower: typeUpper.toLowerCase(),
+                label: ALERT_LABELS[typeUpper],
+                firstLineFrom: firstLine.from,
+                firstLineTo: firstLine.to,
+                lastLineFrom: doc.line(lastLineNumber).from,
+                markerFrom,
+                markerTo: markerFrom + typeUpper.length + 3,
+              });
+            }
+          }
+        }
+        if (cursor.firstChild()) {
+          do {
+            visit();
+          } while (cursor.nextSibling());
+          cursor.parent();
+        }
+      };
+      visit();
+      return alerts;
+    }
+
+    class AlertTitleWidget extends WidgetType {
+      constructor(typeUpper, label) {
+        super();
+        this.typeUpper = typeUpper;
+        this.label = label;
+      }
+
+      eq(other) {
+        return other.typeUpper === this.typeUpper && other.label === this.label;
+      }
+
+      ignoreEvent() {
+        return false;
+      }
+
+      toDOM() {
+        const typeLower = this.typeUpper.toLowerCase();
+        const title = document.createElement("span");
+        title.className = `cm-alert-title cm-alert-title-${typeLower}`;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "cm-alert-icon");
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+        svg.setAttribute("viewBox", "0 0 16 16");
+        svg.setAttribute("aria-hidden", "true");
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("fill-rule", "evenodd");
+        path.setAttribute("d", ALERT_ICON_PATHS[this.typeUpper]);
+        svg.appendChild(path);
+        title.appendChild(svg);
+        title.appendChild(document.createTextNode(this.label));
+        return title;
+      }
+    }
+
+    const ALERT_ICON_PATHS = {
+      NOTE: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.1a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3zM7.25 7.25h1.5v4.25h-1.5V7.25z",
+      TIP: "M8 1.5a4.75 4.75 0 0 0-2.7 8.65c.35.25.55.65.6 1.1h4.2c.05-.45.25-.85.6-1.1A4.75 4.75 0 0 0 8 1.5zM5.6 12h4.8v1H5.6v-1zM6.7 13.5h2.6a1.3 1.3 0 0 1-2.6 0z",
+      IMPORTANT: "M2.5 1.5h1.5v13H2.5zM4 2.5h8.4l-1.9 2.9 1.9 2.9H4z",
+      WARNING: "M8 1.3 15 13.9H1L8 1.3zM7.25 5.5h1.5v4.2h-1.5V5.5zM7.25 10.7h1.5v1.6h-1.5v-1.6z",
+      CAUTION: "M5.1 1.5h5.8l3.6 3.6v5.8l-3.6 3.6H5.1l-3.6-3.6V5.1zM5 7.1h6v1.8H5z",
+    };
 
     class ImageWidget extends WidgetType {
       constructor(src, alt) {
@@ -930,6 +1060,23 @@
       const intersectsHidden = (from, to) => hiddenBlocks.some((h) => from < h.to && to > h.from);
       const lineHidden = (pos) => hiddenBlocks.some((h) => pos >= h.from && pos <= h.to);
       const quoteDepths = new Map();
+      const alerts = findAlerts(state);
+      const alertByBlockFrom = new Map(alerts.map((alert) => [alert.blockFrom, alert]));
+      const alertByHeaderFrom = new Map(alerts.map((alert) => [alert.firstLineFrom, alert]));
+      const alertMarkers = alerts.map((alert) => ({ from: alert.markerFrom, to: alert.markerTo }));
+      const alertLines = new Map();
+      for (const alert of alerts) {
+        const first = doc.lineAt(alert.blockFrom).number;
+        const last = doc.lineAt(Math.max(alert.blockFrom, alert.blockTo - 1)).number;
+        for (let n = first; n <= last; n++) {
+          alertLines.set(doc.line(n).from, {
+            typeUpper: alert.typeUpper,
+            typeLower: alert.typeLower,
+            header: n === first,
+            end: n === last,
+          });
+        }
+      }
 
       const mark = (from, to, cls) => {
         if (from < to && !intersectsHidden(from, to)) ranges.push(Decoration.mark({ class: cls }).range(from, to));
@@ -983,6 +1130,7 @@
       };
 
       const decorateLink = (node) => {
+        if (alertMarkers.some((m) => node.from >= m.from && node.to <= m.to)) return false;
         if (touches(node.from, node.to)) {
           mark(node.from, node.to, "cm-link");
           return false;
@@ -1045,10 +1193,25 @@
           if (lineHidden(pos)) continue;
           quoteDepths.set(pos, Math.max(quoteDepths.get(pos) ?? 0, depth));
         }
+        const alert = alertByBlockFrom.get(node.from);
+        if (
+          alert &&
+          !touches(alert.firstLineFrom, alert.firstLineTo) &&
+          !intersectsHidden(alert.markerFrom, alert.markerTo)
+        ) {
+          ranges.push(
+            Decoration.replace({ widget: new AlertTitleWidget(alert.typeUpper, alert.label) }).range(
+              alert.markerFrom,
+              alert.markerTo,
+            ),
+          );
+        }
       };
 
       const decorateQuoteMark = (node) => {
         if (intersectsHidden(node.from, node.to)) return false;
+        const headerAlert = alertByHeaderFrom.get(doc.lineAt(node.from).from);
+        if (headerAlert && touches(headerAlert.firstLineFrom, headerAlert.firstLineTo)) return false;
         if (touches(node.from, node.to)) return false;
         const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
         hide(node.from, end);
@@ -1136,7 +1299,11 @@
       walk(getTree(state).cursor());
       for (const [pos, depth] of quoteDepths) {
         if (!lineHidden(pos)) {
-          ranges.push(Decoration.line({ class: `cm-blockquote cm-blockquote-${depth}` }).range(pos));
+          const alert = alertLines.get(pos);
+          const cls = alert
+            ? `cm-blockquote cm-blockquote-${depth} cm-alert cm-alert-${alert.typeLower}${alert.header ? " cm-alert-header" : ""}${alert.end ? " cm-alert-end" : ""}`
+            : `cm-blockquote cm-blockquote-${depth}`;
+          ranges.push(Decoration.line({ class: cls }).range(pos));
         }
       }
       for (const block of hiddenBlocks) ranges.push(block.deco);
