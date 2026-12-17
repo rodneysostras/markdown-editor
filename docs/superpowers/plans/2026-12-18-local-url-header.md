@@ -4,7 +4,7 @@
 
 **Goal:** Permitir favoritar arquivos locais via rota `local/<nome>.md` (handle FSA persistido, URL sem reload, modal de erro com Localizar arquivo) e fixar o topo com header de 48px que não sobrepõe nome/status/controles em telas pequenas.
 
-**Architecture:** Tudo continua em `index.html`; a base HTTP é fixada por um `<base>` no `<head>`, handles são guardados em IndexedDB por caminho canônico e a URL acompanha abertura/histórico via `history.pushState`/`popstate`. `404.html` cobre o fallback estático do GitHub Pages redirecionando para `?file=local/...`, normalizado de volta para a URL limpa. O header vira uma faixa flex fixa de 48px com zonas esquerda/direita; editor, drawers e alças começam abaixo dela.
+**Architecture:** Tudo continua em `index.html`; a base HTTP é fixada por um `<base>` no `<head>`, handles são guardados em IndexedDB por caminho canônico e a URL acompanha abertura/histórico via `history.pushState`/`popstate`. `404.html` cobre o fallback estático do GitHub Pages redirecionando para `?file=local/...`, normalizado de volta para a URL limpa. O header vira uma faixa flex fixa de 48px com zonas esquerda/direita, sem borda inferior; o editor começa abaixo dela, enquanto drawers e alças continuam em altura total desde o topo (conteúdo dos drawers com padding abaixo do header); em `push`, o header é deslocado junto com o editor pelas mesmas margens dos drawers.
 
 **Tech Stack:** HTML/CSS/JS ESM sem build, CodeMirror 6 via esm.sh, IndexedDB + File System Access API, Playwright (`msedge`) com servidor estático de teste.
 
@@ -38,9 +38,9 @@
 - Create: `tests/header.spec.js`
 
 **Interfaces:**
-- Produces: `header#topbar` fixo com `height: var(--topbar-h)` (`48px`), `z-index: 30`, `display:flex`, `align-items:center`, `gap:12px`, `padding:0 16px 0 12px`, `background:var(--bg)`, `border-bottom:1px solid var(--border)`, `box-sizing:border-box`.
+- Produces: `header#topbar` fixo com `height: var(--topbar-h)` (`48px`), `z-index: 30`, `display:flex`, `align-items:center`, `gap:12px`, `padding:0 16px 0 12px`, `background:var(--bg)`, sem `border-bottom` (`border-bottom: none`), `box-sizing:border-box`.
 - Produces: `#topbar-left` (`flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:12px;`) contendo `#outline-toggle` (estático, 28×28) e `#status` (`flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;`); `#top-right` estático dentro do header (`flex:none; display:flex; align-items:center; gap:8px;`) mantendo filhos `["doc-count","copy","tasks-toggle"]`.
-- Produces: `#editor { height: calc(100vh - var(--topbar-h)); margin-top: var(--topbar-h); }` e `.cm-editor { height: 100%; }`; `.cm-content { min-height: calc(100vh - var(--topbar-h)); }`; `#outline`, `#tasks`, `#outline-resize`, `#tasks-resize` com `top: var(--topbar-h)`; remover regras `body.outline-open #status`, `body.outline-open #outline-toggle`, `body.tasks-open #top-right` e transições de posição dos controles.
+- Produces: `#editor { height: calc(100vh - var(--topbar-h)); margin-top: var(--topbar-h); }` e `.cm-editor { height: 100%; }`; `.cm-content { min-height: calc(100vh - var(--topbar-h)); }`; `#outline` e `#tasks` com `top: 0; bottom: 0; padding-top: calc(var(--topbar-h) + 12px);` (painel em altura total desde o topo, header por cima e primeiro item abaixo de 48px); `#outline-resize`, `#tasks-resize` com `top: 0; bottom: 0`; `header#topbar` com `transition: margin-left 0.18s ease, margin-right 0.18s ease`, `body[data-layout="push"].outline-open header#topbar { margin-left: var(--outline-w, 260px); }`, `body[data-layout="push"].tasks-open header#topbar { margin-right: var(--tasks-w, 260px); }` e `body.resizing #topbar { transition: none !important; }`; remover regras `body.outline-open #status`, `body.outline-open #outline-toggle`, `body.tasks-open #top-right` e transições de posição dos controles.
 - Produces: `fitDocCount()` mede `docCountWidth` e esconde `#doc-count` com `display:none` quando `window.innerWidth < 52 + 160 + 8 + docCountWidth + 8 + copyButtonEl.offsetWidth + 8 + tasksToggle.offsetWidth + 16`, senão `flex`.
 
 - [ ] **Step 1: Criar `tests/header.spec.js` com os testes falhando**
@@ -84,7 +84,7 @@ test("1. header fixo em 420px não sobrepõe status e controles e oculta contado
   expect(errors).toEqual([]);
 });
 
-test("2. drawers, alças e editor começam abaixo do header e toggles ficam no header", async ({ page }) => {
+test("2. drawers e alças vão do topo até embaixo, header sem borda e editor começa abaixo do header", async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 760, height: 700 });
   await openEditor(page);
@@ -99,11 +99,61 @@ test("2. drawers, alças e editor começam abaixo do header e toggles ficam no h
   const outlineToggle = await page.locator("#outline-toggle").boundingBox();
   const tasksToggle = await page.locator("#tasks-toggle").boundingBox();
   expect(Math.abs(top.height - 48)).toBeLessThanOrEqual(1);
-  for (const box of [outline, tasks, editor, await page.locator("#outline-resize").boundingBox(), await page.locator("#tasks-resize").boundingBox()]) {
-    expect(box.y).toBeGreaterThanOrEqual(47);
+  expect(await page.locator("#topbar").evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("0px");
+  for (const box of [outline, tasks, await page.locator("#outline-resize").boundingBox(), await page.locator("#tasks-resize").boundingBox()]) {
+    expect(Math.abs(box.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y + box.height - 700)).toBeLessThanOrEqual(2);
   }
-  expect(outlineToggle.y + outlineToggle.height).toBeLessThanOrEqual(outline.y + 1);
-  expect(tasksToggle.y + tasksToggle.height).toBeLessThanOrEqual(tasks.y + 1);
+  expect(editor.y).toBeGreaterThanOrEqual(47);
+  const firstOutlineItem = await page.locator("#outline .outline-item").first().boundingBox();
+  expect(firstOutlineItem.y).toBeGreaterThanOrEqual(48);
+  const firstTaskItem = await page.locator("#tasks .tasks-item").first().boundingBox();
+  expect(firstTaskItem.y).toBeGreaterThanOrEqual(48);
+  expect(outlineToggle.y).toBeGreaterThanOrEqual(0);
+  expect(outlineToggle.y + outlineToggle.height).toBeLessThanOrEqual(49);
+  expect(tasksToggle.y).toBeGreaterThanOrEqual(0);
+  expect(tasksToggle.y + tasksToggle.height).toBeLessThanOrEqual(49);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("3. em push o header é deslocado junto com o editor e não cobre o drawer", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const header = page.locator("#topbar");
+  const toggle = page.locator("#outline-toggle");
+  const copy = page.locator("#copy");
+  const tasksToggle = page.locator("#tasks-toggle");
+
+  let box = await header.boundingBox();
+  expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.width - 1000)).toBeLessThanOrEqual(1);
+
+  await toggle.click();
+  await page.waitForTimeout(350);
+  box = await header.boundingBox();
+  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x + box.width - 1000)).toBeLessThanOrEqual(2);
+  let toggleBox = await toggle.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(260);
+  const outlineBox = await page.locator("#outline").boundingBox();
+  expect(Math.abs(outlineBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(outlineBox.y + outlineBox.height - 800)).toBeLessThanOrEqual(2);
+  await expect(tasksToggle).toBeVisible();
+
+  await page.getByRole("button", { name: "Tarefas" }).click();
+  await page.waitForTimeout(350);
+  box = await header.boundingBox();
+  expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x + box.width - 740)).toBeLessThanOrEqual(2);
+  toggleBox = await toggle.boundingBox();
+  expect(toggleBox.x).toBeGreaterThanOrEqual(260);
+  const copyBox = await copy.boundingBox();
+  const tasksToggleBox = await tasksToggle.boundingBox();
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(740);
+  expect(tasksToggleBox.x + tasksToggleBox.width).toBeLessThanOrEqual(740);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -118,11 +168,11 @@ Mover `#outline-toggle` e `#status` para `#topbar-left`; mover `#top-right` (com
 - [ ] **Step 4: Atualizar os testes existentes que fixavam coordenadas antigas, preservando a intenção**
 
 Atualizações obrigatórias (sem mudar IDs/comportamento testado):
-- `tests/outline.spec.js`: testes 10/11/16/17/18 — remover expectativas de toggle/status deslocados pelo drawer (`x=272`, `left=312px`, etc.); passar a afirmar toggle e status fixos (`toggleBox.x ≈ 12`, status `box.x ≈ 52`, `navBox.y >= 47`, `toggleBox.y + height <= navBox.y`, `editorBox.y >= 47`); centralização horizontal/widths e `centerX` continuam iguais. Teste 14: altura do editor agora `innerHeight - 48` (`clientHeight >= innerHeight - 50`).
-- `tests/tasks.spec.js`: testes 11/13/14/17/18 — `#top-right` não muda com drawer; substituir `computed right` e não-sobreposição horizontal controle↔drawer por: `#top-right`/`#copy`/`#tasks-toggle` dentro do header (x/y limitados), `copyBox` à esquerda de `tasksToggleBox`, e `tasksToggleBox.y + height <= navBox.y` / `copyBox.y + height <= navBox.y`; larguras/centros de conteúdo e margins de `#editor` inalterados.
-- `tests/drawer-resize.spec.js`: testes 2/4/9/10 — status/toggle/right fixos no header (`statusBox.x ≈ 52`, `toggleBox.x ≈ 12`, `#top-right` right edge ≈ viewport-16), validar controles no header e drawers abaixo; remover `computed(status,"left")=472`, `computed(topRight,"right")=272/432/532/464` e checagens que exigiam controle antes do drawer em X (trocar por separação vertical); dragging/dblclick/teclado/larguras inalterados.
-- `tests/doc-count.spec.js`: teste 4 — contador e copy não mudam de x ao abrir tarefas (header fixo), continuam visíveis/ordenados, drawer `y >= 47`; teste 5 — trocar o cenário de drawers por `setViewportSize({width: 360,height:800})` para contador oculto e voltar a `1000x800` para visível (fórmula/limiar das Interfaces), sem depender da largura dos drawers.
-- `tests/save-status-table.spec.js`: teste 9 — status centralizado com o toggle e `box.x ≈ 52` com índice fechado e aberto (remover `left=52px/312px`), continua visível com drawer aberto e sem overflow antes do header direito.
+- `tests/outline.spec.js`: testes 10/11/16/17/18 — em `push` o header acompanha o editor (`headerBox.x ≈ 260` com índice aberto; toggle/status deslocados junto com header, `toggleBox.x ≈ headerBox.x + 12`, `statusBox.x ≈ headerBox.x + 52`), em calha/overlay o header fica em `x≈0` (`toggleBox.x ≈ 12`, `statusBox.x ≈ 52`); drawers em altura total (`navBox.y ≈ 0`, `navBox.y + navBox.height ≈ viewport`, primeiro item abaixo de 48px); centralização horizontal/widths e `centerX` continuam iguais; editor `editorBox.y >= 47`. Teste 14: altura do editor agora `innerHeight - 48` (`clientHeight >= innerHeight - 50`).
+- `tests/tasks.spec.js`: testes 11/13/14/17/18 — em `push` o header acompanha o editor (`headerBox.x` e largura iguais às do `#editor`; `#copy`/`#tasks-toggle` dentro do header e do espaço do editor), em calha/overlay header em largura total; `copyBox` à esquerda de `tasksToggleBox`, drawer de tarefas com `navBox.y ≈ 0` e `navBox.height ≈ viewport` (primeiro item abaixo de 48px), e `copyBox.y + height <= 48`/`toggleBox.y + height <= 48`; larguras/centros de conteúdo e margins de `#editor` inalterados.
+- `tests/drawer-resize.spec.js`: testes 2/4/9/10 — em `push` o header acompanha o editor (`headerBox.x = outlineWidth`, `headerBox.x + width = viewport - tasksWidth`; status/toggle/`#top-right` dentro desse intervalo, `statusBox.x ≈ headerBox.x + 52`, `toggleBox.x ≈ headerBox.x + 12`, `#top-right` right edge ≈ header right - 16), em calha/overlay header em largura total (x≈0, right≈viewport); validar controles no header (y < 48) e drawers em altura total desde `y=0` (primeiro item abaixo de 48px); remover `computed(status,"left")=472`, `computed(topRight,"right")=272/432/532/464` e checagens que exigiam controle fora do drawer em X (trocar por header deslocado + drawer `y≈0`); dragging/dblclick/teclado/larguras inalterados.
+- `tests/doc-count.spec.js`: teste 4 — em `push` (1000px com tarefas abertas) contador e copy deslocam-se junto com o header para a esquerda, permanecem visíveis/ordenados nele (y < 48) e dentro da largura do editor, drawer `y ≈ 0` e primeiro item abaixo de 48px; teste 5 — trocar o cenário de drawers por `setViewportSize({width: 360,height:800})` para contador oculto e voltar a `1000x800` para visível (fórmula/limiar das Interfaces), sem depender da largura dos drawers.
+- `tests/save-status-table.spec.js`: teste 9 — status centralizado com o toggle e `box.x ≈ headerBox.x + 52` (calha/overlay `headerBox.x≈0`; em 1000px com índice aberto `headerBox.x≈260`, status em `x≈312`), continua visível com drawer aberto (drawer em `y≈0`, status no header `y<48`) e sem overflow antes do header direito.
 
 - [ ] **Step 5: Rodar focados `tests/header.spec.js`, `tests/outline.spec.js`, `tests/tasks.spec.js`, `tests/drawer-resize.spec.js`, `tests/doc-count.spec.js`, `tests/save-status-table.spec.js --reporter=line`; depois suíte completa; tudo passando (flakes conhecidos rerodados isolados).**
 
