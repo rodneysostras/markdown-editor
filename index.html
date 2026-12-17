@@ -56,10 +56,25 @@
       align-items: center;
       gap: 8px;
       width: max-content;
+      pointer-events: none;
       transition: right 0.18s ease;
     }
 
     body.tasks-open #top-right { right: calc(min(var(--tasks-w, 260px), 100vw - 48px) + 12px); }
+
+    #doc-count {
+      flex: none;
+      display: flex;
+      align-items: center;
+      height: 28px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+    }
 
     #copy {
       flex: none;
@@ -72,6 +87,7 @@
       color: var(--btn-fg);
       cursor: pointer;
       opacity: 0.8;
+      pointer-events: auto;
     }
 
     #copy:hover {
@@ -143,6 +159,7 @@
       color: var(--btn-fg);
       cursor: pointer;
       opacity: 0.8;
+      pointer-events: auto;
     }
 
     #tasks-toggle:hover {
@@ -500,6 +517,7 @@
   <div id="outline-resize" class="drawer-resize" role="separator" aria-orientation="vertical" aria-label="Redimensionar índice" aria-controls="outline" aria-valuemin="260" aria-valuemax="520" aria-valuenow="260" tabindex="-1" hidden></div>
   <div id="tasks-resize" class="drawer-resize" role="separator" aria-orientation="vertical" aria-label="Redimensionar tarefas" aria-controls="tasks" aria-valuemin="260" aria-valuemax="520" aria-valuenow="260" tabindex="-1" hidden></div>
   <div id="top-right">
+    <span id="doc-count">0 linhas · 0 caracteres</span>
     <button id="copy" type="button">Copiar markdown</button>
     <button id="tasks-toggle" type="button" aria-label="Tarefas" aria-controls="tasks" aria-expanded="false" title="Tarefas"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="3" height="3" rx=".5"/><path d="M8 4.5h6M8 11.5h6"/><rect x="2" y="10" width="3" height="3" rx=".5"/><path d="M3 4.5l.7.7 1.3-1.5M3 11.5l.7.7 1.3-1.5"/></svg></button>
   </div>
@@ -1136,6 +1154,9 @@
 
     const outlineNav = document.getElementById("outline");
     const outlineToggle = document.getElementById("outline-toggle");
+    const docCount = document.getElementById("doc-count");
+    const copyButtonEl = document.getElementById("copy");
+    let docCountWidth = 0;
     const tasksNav = document.getElementById("tasks");
     const tasksToggle = document.getElementById("tasks-toggle");
     const outlineResize = document.getElementById("outline-resize");
@@ -1194,6 +1215,23 @@
       document.documentElement.style.setProperty("--tasks-w", tasksWidth + "px");
       outlineResize.setAttribute("aria-valuenow", String(outlineWidth));
       tasksResize.setAttribute("aria-valuenow", String(tasksWidth));
+      fitDocCount();
+    }
+
+    function measureDocCount() {
+      docCount.style.display = "flex";
+      docCountWidth = docCount.getBoundingClientRect().width;
+    }
+
+    function fitDocCount() {
+      const vw = window.innerWidth;
+      const visibleMax = Math.max(MIN_W, vw - 48);
+      const outlineOpen = outlineNav.classList.contains("open");
+      const tasksOpen = tasksNav.classList.contains("open");
+      const toggleRight = outlineOpen ? Math.min(outlineWidth, visibleMax) + 40 : 40;
+      const rightOffset = tasksOpen ? Math.min(tasksWidth, visibleMax) + 12 : 16;
+      const groupWidth = copyButtonEl.offsetWidth + tasksToggle.offsetWidth + 8 + 8 + docCountWidth;
+      docCount.style.display = vw - rightOffset - groupWidth >= toggleRight + 8 ? "flex" : "none";
     }
 
     function attachResize(handle, side) {
@@ -1455,6 +1493,16 @@
       }
     }
 
+    function updateDocCount() {
+      const doc = view.state.doc;
+      const text = doc.toString();
+      const lineCount = text.length === 0 ? 0 : doc.lines;
+      const charCount = [...text].length;
+      docCount.textContent = `${lineCount} ${lineCount === 1 ? "linha" : "linhas"} · ${charCount} ${charCount === 1 ? "caractere" : "caracteres"}`;
+      measureDocCount();
+      fitDocCount();
+    }
+
     function setOutlineOpen(open) {
       const restoreFocus = !open && outlineNav.contains(document.activeElement);
       outlineNav.classList.toggle("open", open);
@@ -1559,6 +1607,7 @@
         if (update.docChanged) {
           renderOutline();
           renderTasks();
+          updateDocCount();
           if (!openingFile && fileHandle) scheduleSave();
         }
       }),
@@ -1572,6 +1621,7 @@
     view.focus();
     renderOutline();
     renderTasks();
+    updateDocCount();
     applyLayout();
 
     const button = document.getElementById("copy");
@@ -1900,6 +1950,7 @@
       }
       renderOutline();
       renderTasks();
+      updateDocCount();
       lastSavedText = doc;
       view.focus();
       showFileStatus(readOnly ? "Somente leitura" : "Salvo");
