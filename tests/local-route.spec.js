@@ -148,7 +148,7 @@ test("6. favorito carrega rota direta via 404.html, normaliza URL e reabre handl
   expect(errors).toEqual([]);
 });
 
-test("7. rota sem handle mostra modal de erro, limpa URL e Cancelar fecha", async ({ page }) => {
+test("7. rota sem handle mostra modal de erro, mantém URL e Cancelar fecha", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
   const dialog = page.locator("#not-found-dialog");
@@ -310,6 +310,55 @@ test("12. rota/query maliciosa não normaliza nem abre modal", async ({ page }) 
     await expect(page.locator("#not-found-dialog")).toBeHidden();
     await expect(page.locator(".cm-line").first()).toHaveText("");
     expect(page.url()).toBe(url);
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("13. falha no save pendente em popstate mantém documento, URL e status de falha", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.goto(server.url);
+    await writeOpfsFile(page, "", "a.md", "# A");
+    await writeOpfsFile(page, "", "b.md", "# B");
+    await installOpfsDropStub(page);
+    await page.evaluate(() => {
+      window.__failWrites = false;
+      window.__origCreateWritable = FileSystemFileHandle.prototype.createWritable;
+      FileSystemFileHandle.prototype.createWritable = function (...args) {
+        if (window.__failWrites) return Promise.reject(new Error("write"));
+        return window.__origCreateWritable.apply(this, args);
+      };
+    });
+
+    await dropFile(page, "a.md", "# A");
+    await expect(status(page)).toHaveText("a.md · Salvo");
+    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+
+    await dropFile(page, "b.md", "# B");
+    await expect(status(page)).toHaveText("b.md · Salvo");
+    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.evaluate(() => { window.__failWrites = true; });
+    await page.keyboard.insertText("!");
+    await page.evaluate(() => { history.back(); });
+
+    await expect(status(page)).toHaveText("b.md · Falha ao salvar");
+    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect(page.locator(".cm-line").first()).toHaveText("# B!");
+    expect(await readOpfsFile(page, "", "b.md")).toBe("# B");
+
+    await page.evaluate(() => { history.back(); });
+    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect(status(page)).toHaveText("b.md · Falha ao salvar");
+    await expect(page.locator(".cm-line").first()).toHaveText("# B!");
+
+    await page.evaluate(() => { window.__failWrites = false; });
+    await page.keyboard.press("Control+s");
+    await expect(status(page)).toHaveText("b.md · Salvo");
+    await expect.poll(() => readOpfsFile(page, "", "b.md"), { timeout: 3000 }).toBe("# B!");
   } finally { await server.close(); }
   expect(errors).toEqual([]);
 });

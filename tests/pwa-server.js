@@ -50,12 +50,12 @@ export async function startStaticServer({ serviceWorker = true } = {}) {
         }
       };
       if (rel.split("/").includes("..")) {
-        await sendNotFound();
+        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
         return;
       }
       const filePath = path.resolve(ROOT, rel);
       if (!filePath.startsWith(ROOT + path.sep)) {
-        await sendNotFound();
+        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
         return;
       }
       const type = MIME[path.extname(filePath).toLowerCase()];

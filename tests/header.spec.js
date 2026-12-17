@@ -34,10 +34,25 @@ test("1. header fixo em 420px não sobrepõe status e controles e oculta contado
   expect(status.x).toBeGreaterThanOrEqual(toggle.x + toggle.width);
   expect(status.x + status.width).toBeLessThanOrEqual(copy.x + 1);
   expect(copy.x + copy.width).toBeLessThanOrEqual(tasks.x + 1);
-  expect(await page.locator("#status").evaluate((el) => {
+  const statusStyle = await page.locator("#status").evaluate((el) => {
     const s = getComputedStyle(el);
-    return { overflow: s.overflow, textOverflow: s.textOverflow, whiteSpace: s.whiteSpace };
-  })).toEqual({ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" });
+    return {
+      display: s.display,
+      overflow: s.overflow,
+      textOverflow: s.textOverflow,
+      whiteSpace: s.whiteSpace,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    };
+  });
+  expect(statusStyle.display).not.toBe("flex");
+  expect(statusStyle.display).not.toBe("inline-flex");
+  expect({
+    overflow: statusStyle.overflow,
+    textOverflow: statusStyle.textOverflow,
+    whiteSpace: statusStyle.whiteSpace,
+  }).toEqual({ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" });
+  expect(statusStyle.scrollWidth).toBeGreaterThan(statusStyle.clientWidth);
   await expect(page.locator("#doc-count")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);

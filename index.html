@@ -173,8 +173,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      display: flex;
-      align-items: center;
+      display: block;
       height: 28px;
       line-height: 28px;
       box-sizing: border-box;
@@ -2509,18 +2508,28 @@
       applyRouteDocument(handle, bound, read.text);
     });
 
+    function restoreRouteUrl() {
+      if (!currentRoute) return;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return;
+      window.history.pushState(null, "", appRouteUrl(currentRoute));
+    }
+
     async function handlePopState(token) {
       const route = routeFromPathname(location.pathname);
-      if (!route) {
-        if (fileHandle && !readOnly) await flushSave();
+      if (route && route === currentRoute && fileHandle) return;
+      if (fileHandle && !readOnly) {
+        const ok = await flushSave();
         if (token !== navigationToken) return;
+        if (!ok) {
+          restoreRouteUrl();
+          return;
+        }
+      }
+      if (!route) {
         resetToEmptyDocument();
         closeNotFound();
         return;
       }
-      if (route === currentRoute && fileHandle) return;
-      if (fileHandle !== null && !readOnly) await flushSave();
-      if (token !== navigationToken) return;
       closeNotFound();
       await openRoute(route, token);
     }
@@ -2598,6 +2607,7 @@
       saveDirty = false;
       lastWriteFailed = false;
       fileHandle = fsa ? handle : null;
+      if (!fsa) currentRoute = null;
       fileName = name;
       readOnly = !fsa;
       const doc = text.replace(/\r\n?/g, "\n");
