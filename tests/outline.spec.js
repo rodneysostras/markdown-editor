@@ -294,8 +294,15 @@ test("10. layout mantém conteúdo centralizado em janela larga", async ({ page 
   expect(Math.abs(box.x - 310)).toBeLessThanOrEqual(2);
   expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).marginLeft)).toBe("0px");
   const toggleBox = await toggleButton.boundingBox();
-  expect(Math.abs(toggleBox.x - 272)).toBeLessThanOrEqual(2);
-  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 10);
+  expect(Math.abs(toggleBox.x - 12)).toBeLessThanOrEqual(2);
+  expect(toggleBox.y).toBeGreaterThanOrEqual(0);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(49);
+  expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
+  const firstItem = await nav.locator(".outline-item").first().boundingBox();
+  expect(firstItem.y).toBeGreaterThanOrEqual(48);
+  const editorBox = await page.locator("#editor").boundingBox();
+  expect(editorBox.y).toBeGreaterThanOrEqual(47);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await toggleButton.click();
@@ -336,8 +343,15 @@ test("11. layout em janela pequena usa drawer sobreposto", async ({ page }) => {
   expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
   expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).marginLeft)).toBe("0px");
   const toggleBox = await toggleButton.boundingBox();
-  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
-  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(Math.abs(toggleBox.x - 12)).toBeLessThanOrEqual(2);
+  expect(toggleBox.y).toBeGreaterThanOrEqual(0);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(49);
+  expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
+  const firstItem = await nav.locator(".outline-item").first().boundingBox();
+  expect(firstItem.y).toBeGreaterThanOrEqual(48);
+  const editorBox = await page.locator("#editor").boundingBox();
+  expect(editorBox.y).toBeGreaterThanOrEqual(47);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await toggleButton.click();
@@ -485,7 +499,8 @@ test("14. viewport com .cm-scroller rolando e editor curto preenchendo a janela"
     const editor = document.querySelector(".cm-editor");
     return { clientHeight: editor.clientHeight, innerHeight: window.innerHeight };
   });
-  expect(editorHeight.clientHeight).toBeGreaterThanOrEqual(editorHeight.innerHeight - 2);
+  expect(editorHeight.clientHeight).toBeGreaterThanOrEqual(editorHeight.innerHeight - 50);
+  expect(editorHeight.clientHeight).toBeLessThanOrEqual(editorHeight.innerHeight - 48);
   expect(errors).toEqual([]);
 });
 
@@ -523,24 +538,32 @@ test("16. Escape dentro do índice devolve foco ao botão e status fica visível
   const nav = outline(page);
   const status = page.locator("#status");
   await expect(status).toHaveText("notas.md · Salvo");
-  const left = () => status.evaluate((el) => getComputedStyle(el).left);
-  expect(await left()).toBe("52px");
+  const statusBoxBefore = await status.boundingBox();
+  expect(Math.abs(statusBoxBefore.x - 52)).toBeLessThanOrEqual(2);
 
   await toggle(page).click();
   await expect(nav).toBeVisible();
   await page.waitForTimeout(350);
-  expect(await left()).toBe("312px");
   await expect(status).toBeVisible();
   const rendered = await page.locator(".cm-line").allTextContents();
   expect(rendered.some((text) => /^#{1,6} /.test(text))).toBe(false);
   expect(await headingLine(page, "Um").textContent()).toBe("Um");
   const navBox = await nav.boundingBox();
+  expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(navBox.y + navBox.height - 700)).toBeLessThanOrEqual(2);
+  const firstItem = await nav.locator(".outline-item").first().boundingBox();
+  expect(firstItem.y).toBeGreaterThanOrEqual(48);
   const statusBox = await status.boundingBox();
-  expect(statusBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+  expect(Math.abs(statusBox.x - 52)).toBeLessThanOrEqual(2);
   expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(1000);
+  expect(statusBox.y).toBeGreaterThanOrEqual(0);
+  expect(statusBox.y + statusBox.height).toBeLessThanOrEqual(49);
   const toggleBox = await toggle(page).boundingBox();
-  expect(Math.abs(toggleBox.x - 272)).toBeLessThanOrEqual(2);
-  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
+  expect(Math.abs(toggleBox.x - 12)).toBeLessThanOrEqual(2);
+  expect(toggleBox.y).toBeGreaterThanOrEqual(0);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(49);
+  const editorBox = await page.locator("#editor").boundingBox();
+  expect(editorBox.y).toBeGreaterThanOrEqual(47);
 
   const item = nav.locator(".outline-item").first();
   await item.focus();
@@ -551,7 +574,7 @@ test("16. Escape dentro do índice devolve foco ao botão e status fica visível
   await expect(nav).toBeHidden();
   await expect(toggle(page)).toBeFocused();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
-  expect(await left()).toBe("52px");
+  expect(Math.abs((await status.boundingBox()).x - 52)).toBeLessThanOrEqual(2);
 
   await toggle(page).click();
   await expect(nav).toBeVisible();
@@ -595,8 +618,14 @@ test("17. layout médio empurra o editor para a direita do sidebar", async ({ pa
   expect(Math.abs(box.x - 260)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 630)).toBeLessThanOrEqual(2);
   const toggleBox = await toggleButton.boundingBox();
-  expect(Math.abs(toggleBox.x - 272)).toBeLessThanOrEqual(2);
-  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
+  expect(Math.abs(toggleBox.x - 12)).toBeLessThanOrEqual(2);
+  expect(toggleBox.y).toBeGreaterThanOrEqual(0);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(49);
+  expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
+  const firstItem = await nav.locator(".outline-item").first().boundingBox();
+  expect(firstItem.y).toBeGreaterThanOrEqual(48);
+  expect(editorBox.y).toBeGreaterThanOrEqual(47);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await toggleButton.click();
@@ -634,7 +663,7 @@ test("18. redimensionar com sidebar aberto converge entre as faixas", async ({ p
   expect(Math.abs(editorBox.x - 260)).toBeLessThanOrEqual(2);
   expect(Math.abs((await content.boundingBox()).width - 740)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 630)).toBeLessThanOrEqual(2);
-  expect(Math.abs((await toggleButton.boundingBox()).x - 272)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await toggleButton.boundingBox()).x - 12)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.setViewportSize({ width: 760, height: 900 });
@@ -643,19 +672,24 @@ test("18. redimensionar com sidebar aberto converge entre as faixas", async ({ p
   const navBox = await nav.boundingBox();
   expect(Math.abs(navBox.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(navBox.width - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
+  const firstItem = await nav.locator(".outline-item").first().boundingBox();
+  expect(firstItem.y).toBeGreaterThanOrEqual(48);
   expect(await editor.evaluate((el) => getComputedStyle(el).marginLeft)).toBe("0px");
   expect(Math.abs((await content.boundingBox()).width - 760)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 380)).toBeLessThanOrEqual(2);
   const toggleBox = await toggleButton.boundingBox();
-  expect(toggleBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width + 8);
-  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(Math.abs(toggleBox.x - 12)).toBeLessThanOrEqual(2);
+  expect(toggleBox.y).toBeGreaterThanOrEqual(0);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(49);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await settle();
   expect(Math.abs((await content.boundingBox()).width - 820)).toBeLessThanOrEqual(2);
   expect(Math.abs(await centerX(content) - 720)).toBeLessThanOrEqual(2);
-  expect(Math.abs((await toggleButton.boundingBox()).x - 272)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await toggleButton.boundingBox()).x - 12)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
