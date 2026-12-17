@@ -19,6 +19,8 @@
       --muted: #57606a;
       --accent: #0969da;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --outline-w: 260px;
+      --tasks-w: 260px;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -53,16 +55,11 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      width: max-content;
       transition: right 0.18s ease;
     }
 
-    @media (min-width: 769px) {
-      body.tasks-open #top-right { right: 272px; }
-    }
-
-    @media (max-width: 768px) {
-      body.tasks-open #top-right { right: calc(min(260px, 100vw - 48px) + 12px); }
-    }
+    body.tasks-open #top-right { right: calc(min(var(--tasks-w, 260px), 100vw - 48px) + 12px); }
 
     #copy {
       flex: none;
@@ -121,13 +118,7 @@
       transition: left 0.18s ease;
     }
 
-    @media (min-width: 769px) {
-      body.outline-open #outline-toggle { left: 272px; }
-    }
-
-    @media (max-width: 768px) {
-      body.outline-open #outline-toggle { left: calc(min(260px, 100vw - 48px) + 12px); }
-    }
+    body.outline-open #outline-toggle { left: calc(min(var(--outline-w, 260px), 100vw - 48px) + 12px); }
 
     #outline-toggle:hover {
       opacity: 1;
@@ -168,7 +159,7 @@
       top: 0;
       left: 0;
       bottom: 0;
-      width: 260px;
+      width: min(var(--outline-w, 260px), 100vw - 48px);
       z-index: 20;
       box-sizing: border-box;
       padding: 12px 10px 16px;
@@ -196,7 +187,7 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: 260px;
+      width: min(var(--tasks-w, 260px), 100vw - 48px);
       z-index: 20;
       box-sizing: border-box;
       padding: 12px 10px 16px;
@@ -226,23 +217,51 @@
     }
 
     body.outline-open #status {
-      left: 312px;
+      left: calc(min(var(--outline-w, 260px), 100vw - 48px) + 52px);
     }
 
-    @media (min-width: 769px) and (max-width: 1339px) {
-      body.outline-open #editor { margin-left: 260px; }
-      body.tasks-open #editor { margin-right: 260px; }
-    }
+    body[data-layout="push"].outline-open #editor { margin-left: var(--outline-w, 260px); }
+    body[data-layout="push"].tasks-open #editor { margin-right: var(--tasks-w, 260px); }
 
-    @media (min-width: 1340px) {
-      #editor { margin-left: 0; margin-right: 0; }
+    .drawer-resize {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      width: 12px;
+      z-index: 25;
+      cursor: col-resize;
+      touch-action: none;
+      background: transparent;
     }
-
-    @media (max-width: 768px) {
-      #outline, #tasks { width: min(260px, 100vw - 48px); }
-      body.outline-open #editor,
-      body.tasks-open #editor { margin-left: 0; margin-right: 0; }
+    .drawer-resize[hidden] { display: none; }
+    #outline-resize { left: calc(min(var(--outline-w, 260px), 100vw - 48px) - 6px); }
+    #tasks-resize { right: calc(min(var(--tasks-w, 260px), 100vw - 48px) - 6px); }
+    .drawer-resize::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 5px;
+      width: 2px;
+      background: transparent;
     }
+    .drawer-resize:hover::after,
+    .drawer-resize:focus-visible::after,
+    .drawer-resize.active::after {
+      background: var(--accent);
+      opacity: 0.6;
+    }
+    .drawer-resize:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    body.resizing { cursor: col-resize; user-select: none; }
+    body.resizing #outline,
+    body.resizing #tasks,
+    body.resizing #editor,
+    body.resizing #outline-toggle,
+    body.resizing #top-right,
+    body.resizing #status { transition: none !important; }
 
     .outline-tree {
       list-style: none;
@@ -478,6 +497,8 @@
   <button id="outline-toggle" type="button" aria-label="Índice" aria-controls="outline" aria-expanded="false" title="Índice"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5.5 3.5h8M5.5 8h8M5.5 12.5h8"/><circle cx="2.5" cy="3.5" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="12.5" r="1" fill="currentColor" stroke="none"/></svg></button>
   <nav id="outline" aria-label="Índice" aria-hidden="true" inert></nav>
   <nav id="tasks" aria-label="Tarefas" aria-hidden="true" inert></nav>
+  <div id="outline-resize" class="drawer-resize" role="separator" aria-orientation="vertical" aria-label="Redimensionar índice" aria-controls="outline" aria-valuemin="260" aria-valuemax="520" aria-valuenow="260" tabindex="-1" hidden></div>
+  <div id="tasks-resize" class="drawer-resize" role="separator" aria-orientation="vertical" aria-label="Redimensionar tarefas" aria-controls="tasks" aria-valuemin="260" aria-valuemax="520" aria-valuenow="260" tabindex="-1" hidden></div>
   <div id="top-right">
     <button id="copy" type="button">Copiar markdown</button>
     <button id="tasks-toggle" type="button" aria-label="Tarefas" aria-controls="tasks" aria-expanded="false" title="Tarefas"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="3" height="3" rx=".5"/><path d="M8 4.5h6M8 11.5h6"/><rect x="2" y="10" width="3" height="3" rx=".5"/><path d="M3 4.5l.7.7 1.3-1.5M3 11.5l.7.7 1.3-1.5"/></svg></button>
@@ -1117,6 +1138,136 @@
     const outlineToggle = document.getElementById("outline-toggle");
     const tasksNav = document.getElementById("tasks");
     const tasksToggle = document.getElementById("tasks-toggle");
+    const outlineResize = document.getElementById("outline-resize");
+    const tasksResize = document.getElementById("tasks-resize");
+    const MIN_W = 260;
+    const MAX_W = 520;
+    const EDITOR_MIN = 240;
+    const SMALL_MAX = 768;
+    const COLUMN_MAX = 820;
+    let outlineWidth = 260;
+    let tasksWidth = 260;
+
+    const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+    function maxWidthFor(side) {
+      const vw = window.innerWidth;
+      if (vw <= SMALL_MAX) return Math.max(MIN_W, Math.min(MAX_W, vw - 48));
+      const otherOpen =
+        side === "outline" ? tasksNav.classList.contains("open") : outlineNav.classList.contains("open");
+      return Math.min(MAX_W, Math.max(MIN_W, vw - (otherOpen ? MIN_W : 0) - EDITOR_MIN));
+    }
+
+    function applyLayout(priority = null) {
+      outlineWidth = clamp(Math.round(outlineWidth), MIN_W, MAX_W);
+      tasksWidth = clamp(Math.round(tasksWidth), MIN_W, MAX_W);
+      const vw = window.innerWidth;
+      const outlineOpen = outlineNav.classList.contains("open");
+      const tasksOpen = tasksNav.classList.contains("open");
+      const body = document.body;
+      if (vw <= SMALL_MAX) {
+        body.dataset.layout = "overlay";
+      } else {
+        if (outlineOpen && tasksOpen && outlineWidth + tasksWidth > vw - EDITOR_MIN) {
+          let excess = outlineWidth + tasksWidth - (vw - EDITOR_MIN);
+          const order = priority === "outline" ? ["tasks", "outline"] : ["outline", "tasks"];
+          for (const side of order) {
+            if (excess <= 0) break;
+            if (side === "outline") {
+              const cut = Math.min(outlineWidth - MIN_W, excess);
+              outlineWidth -= cut;
+              excess -= cut;
+            } else {
+              const cut = Math.min(tasksWidth - MIN_W, excess);
+              tasksWidth -= cut;
+              excess -= cut;
+            }
+          }
+        }
+        const openWidths = [outlineOpen ? outlineWidth : null, tasksOpen ? tasksWidth : null].filter(
+          (value) => value !== null,
+        );
+        const centered = openWidths.length > 0 && (vw - COLUMN_MAX) / 2 >= Math.max(...openWidths);
+        body.dataset.layout = centered ? "gutter" : "push";
+      }
+      document.documentElement.style.setProperty("--outline-w", outlineWidth + "px");
+      document.documentElement.style.setProperty("--tasks-w", tasksWidth + "px");
+      outlineResize.setAttribute("aria-valuenow", String(outlineWidth));
+      tasksResize.setAttribute("aria-valuenow", String(tasksWidth));
+    }
+
+    function attachResize(handle, side) {
+      let pointerId = null;
+      let startX = 0;
+      let startW = 0;
+      const widthOf = () => (side === "outline" ? outlineWidth : tasksWidth);
+      const setWidth = (value) => {
+        if (side === "outline") outlineWidth = value;
+        else tasksWidth = value;
+      };
+
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || pointerId !== null) return;
+        event.preventDefault();
+        pointerId = event.pointerId;
+        startX = event.clientX;
+        const vw = window.innerWidth;
+        const current = widthOf();
+        startW =
+          vw <= SMALL_MAX
+            ? Math.min(current, Math.max(MIN_W, Math.min(MAX_W, vw - 48)))
+            : current;
+        try {
+          handle.setPointerCapture(pointerId);
+        } catch {}
+        document.body.classList.add("resizing");
+        handle.classList.add("active");
+      });
+
+      handle.addEventListener("pointermove", (event) => {
+        if (pointerId === null || event.pointerId !== pointerId) return;
+        const delta = side === "outline" ? event.clientX - startX : startX - event.clientX;
+        setWidth(clamp(Math.round(startW + delta), MIN_W, maxWidthFor(side)));
+        applyLayout(side);
+      });
+
+      const finish = (event) => {
+        if (pointerId === null || event.pointerId !== pointerId) return;
+        try {
+          handle.releasePointerCapture(pointerId);
+        } catch {}
+        pointerId = null;
+        document.body.classList.remove("resizing");
+        handle.classList.remove("active");
+      };
+      handle.addEventListener("pointerup", finish);
+      handle.addEventListener("pointercancel", finish);
+
+      handle.addEventListener("dblclick", () => {
+        setWidth(MIN_W);
+        applyLayout(side);
+      });
+
+      handle.addEventListener("keydown", (event) => {
+        let delta = 0;
+        if (side === "outline") {
+          if (event.key === "ArrowRight") delta = 16;
+          else if (event.key === "ArrowLeft") delta = -16;
+        } else if (event.key === "ArrowLeft") delta = 16;
+        else if (event.key === "ArrowRight") delta = -16;
+        if (!delta) return;
+        event.preventDefault();
+        const next = clamp(widthOf() + delta, MIN_W, maxWidthFor(side));
+        if (next !== widthOf()) {
+          setWidth(next);
+          applyLayout(side);
+        }
+      });
+    }
+
+    attachResize(outlineResize, "outline");
+    attachResize(tasksResize, "tasks");
+    window.addEventListener("resize", () => applyLayout());
     const OUTLINE_SKIP = new Set(["EmphasisMark", "StrikethroughMark", "CodeMark", "LinkMark", "LinkTitle", "LinkLabel", "URL", "TaskMarker"]);
 
     function headingLabel(node, doc) {
@@ -1309,7 +1460,10 @@
       outlineNav.setAttribute("aria-hidden", String(!open));
       outlineNav.toggleAttribute("inert", !open);
       outlineToggle.setAttribute("aria-expanded", String(open));
+      outlineResize.hidden = !open;
+      outlineResize.tabIndex = open ? 0 : -1;
       if (restoreFocus) outlineToggle.focus();
+      applyLayout();
     }
 
     function setTasksOpen(open) {
@@ -1319,7 +1473,10 @@
       tasksNav.toggleAttribute("inert", !open);
       tasksNav.setAttribute("aria-hidden", String(!open));
       tasksToggle.setAttribute("aria-expanded", String(open));
+      tasksResize.hidden = !open;
+      tasksResize.tabIndex = open ? 0 : -1;
       if (restoreFocus) tasksToggle.focus();
+      applyLayout();
     }
 
     tasksToggle.addEventListener("click", () => {
@@ -1413,6 +1570,7 @@
     view.focus();
     renderOutline();
     renderTasks();
+    applyLayout();
 
     const button = document.getElementById("copy");
     let copying = false;
