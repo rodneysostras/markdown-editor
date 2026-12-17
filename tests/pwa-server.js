@@ -41,25 +41,33 @@ export async function startStaticServer({ serviceWorker = true } = {}) {
         send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
         return;
       }
+      const sendNotFound = async () => {
+        try {
+          const fallback = await readFile(path.join(ROOT, "404.html"));
+          send(404, { "Content-Type": "text/html; charset=utf-8" }, fallback);
+        } catch {
+          send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        }
+      };
       if (rel.split("/").includes("..")) {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        await sendNotFound();
         return;
       }
       const filePath = path.resolve(ROOT, rel);
       if (!filePath.startsWith(ROOT + path.sep)) {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        await sendNotFound();
         return;
       }
       const type = MIME[path.extname(filePath).toLowerCase()];
       if (!type) {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        await sendNotFound();
         return;
       }
       let body;
       try {
         body = await readFile(filePath);
       } catch {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        await sendNotFound();
         return;
       }
       send(200, { "Content-Type": type, "Content-Length": String(body.length) }, body);

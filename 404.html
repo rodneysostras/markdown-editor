@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arquivo não encontrado</title>
+</head>
+<body>
+  <p>Redirecionando…</p>
+  <script>
+    (function () {
+      var match = location.pathname.match(/^(.*\/)local\/([^/]+)$/);
+      var basePath = match ? match[1] : "/";
+      var target = new URL(basePath, location.origin);
+      if (match) {
+        try {
+          var name = decodeURIComponent(match[2]);
+          target.searchParams.set("file", "local/" + encodeURIComponent(name));
+        } catch (error) {}
+      }
+      location.replace(target.href);
+    })();
+  </script>
+</body>
+</html>

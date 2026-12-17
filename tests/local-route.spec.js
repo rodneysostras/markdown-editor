@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { openEditor, disableFsa, dropFile, installDropStub, fileUrl } from "./helpers.js";
-import { installOpfsDropStub, readOpfsFile, writeOpfsFile } from "./helpers.js";
+import { openEditor, disableFsa, dropFile, installDropStub, fileUrl, readClipboard } from "./helpers.js";
+import { installOpfsDropStub, installOpfsPickerStub, readOpfsFile, writeOpfsFile } from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
 function collectErrors(page) {
@@ -10,7 +10,7 @@ function collectErrors(page) {
     if (msg.type() !== "error") return;
     const text = msg.text();
     const location = msg.location().url || "";
-    if (/status of 404/i.test(text) && /\/sw\.js(?:$|\?)/.test(location)) return;
+    if (/status of 404/i.test(text) && (/\/sw\.js(?:$|\?)/.test(location) || /\/local\/[^/]+$/.test(location))) return;
     errors.push(text);
   });
   return errors;
@@ -118,5 +118,198 @@ test("5. file:// com FSA não reescreve a URL", async ({ page }) => {
   await dropFile(page, "notas.md", "# Nota");
   await expect(status(page)).toHaveText("notas.md · Salvo");
   expect(page.url()).toBe(fileUrl);
+  expect(errors).toEqual([]);
+});
+
+test("6. favorito carrega rota direta via 404.html, normaliza URL e reabre handle do IndexedDB", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  const dialog = page.locator("#not-found-dialog");
+  try {
+    await page.goto(server.url);
+    await writeOpfsFile(page, "a", "notas.md", "# Nota");
+    await page.evaluate(() => { window.__opfsDir = "a"; });
+    await installOpfsDropStub(page);
+    await dropFile(page, "notas.md", "# Nota");
+    await expect(status(page)).toHaveText("notas.md · Salvo");
+    await expect.poll(() => page.url()).toBe(new URL("local/notas.md", server.url).href);
+
+    await page.reload();
+    await expect(page.locator(".cm-content")).toBeVisible();
+    await expect(status(page)).toHaveText("notas.md · Salvo");
+    expect(page.url()).toBe(new URL("local/notas.md", server.url).href);
+    await expect(dialog).toBeHidden();
+    await expect(page.locator(".cm-line").first()).toHaveText("# Nota");
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+C");
+    expect(await readClipboard(page)).toBe("# Nota");
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("7. rota sem handle mostra modal de erro, limpa URL e Cancelar fecha", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  const dialog = page.locator("#not-found-dialog");
+  try {
+    await page.goto(new URL("local/sumido.md", server.url).href);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("h2")).toHaveText("Arquivo não encontrado");
+    await expect(page.locator("#not-found-locate")).toBeVisible();
+    await expect(page.locator("#not-found-cancel")).toBeVisible();
+    expect(page.url()).toBe(new URL("local/sumido.md", server.url).href);
+
+    await page.locator("#not-found-cancel").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator(".cm-line").first()).toHaveText("");
+    expect(page.url()).toBe(new URL("local/sumido.md", server.url).href);
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("8. handle salvo cujo arquivo foi removido cai na modal", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.goto(server.url);
+    await writeOpfsFile(page, "a", "apagado.md", "# Apagado");
+    await page.evaluate(() => { window.__opfsDir = "a"; });
+    await installOpfsDropStub(page);
+    await dropFile(page, "apagado.md", "# Apagado");
+    await expect(status(page)).toHaveText("apagado.md · Salvo");
+    await expect.poll(() => page.url()).toBe(new URL("local/apagado.md", server.url).href);
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await root.getDirectoryHandle("a");
+      await dir.removeEntry("apagado.md");
+    });
+
+    await page.reload();
+    await expect(page.locator("#not-found-dialog")).toBeVisible();
+    expect(page.url()).toBe(new URL("local/apagado.md", server.url).href);
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("9. Localizar arquivo com nome diferente vincula, abre e atualiza URL; com nome igual mantém rota", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  const dialog = page.locator("#not-found-dialog");
+  try {
+    await page.goto(new URL("local/antigo.md", server.url).href);
+    await expect(dialog).toBeVisible();
+    await writeOpfsFile(page, "a", "novo.md", "# Novo");
+    await installOpfsPickerStub(page, "a", "novo.md");
+    await page.locator("#not-found-locate").click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => page.url()).toBe(new URL("local/novo.md", server.url).href);
+    await expect(status(page)).toHaveText("novo.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# Novo");
+
+    await page.reload();
+    await expect(dialog).toBeHidden();
+    await expect(status(page)).toHaveText("novo.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# Novo");
+
+    await page.goto(new URL("local/recuperado.md", server.url).href);
+    await expect(dialog).toBeVisible();
+    await writeOpfsFile(page, "a", "recuperado.md", "# Rec");
+    await installOpfsPickerStub(page, "a", "recuperado.md");
+    await page.locator("#not-found-locate").click();
+    await expect(dialog).toBeHidden();
+    expect(page.url()).toBe(new URL("local/recuperado.md", server.url).href);
+    await expect(status(page)).toHaveText("recuperado.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# Rec");
+
+    await page.reload();
+    await expect(dialog).toBeHidden();
+    await expect(status(page)).toHaveText("recuperado.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# Rec");
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("10. cancelar picker mantém modal; API ausente avisa e mantém modal", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  const dialog = page.locator("#not-found-dialog");
+  try {
+    await page.goto(new URL("local/sumido.md", server.url).href);
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      window.__pickerCalls = 0;
+      window.showOpenFilePicker = async () => {
+        window.__pickerCalls++;
+        throw new DOMException("x", "AbortError");
+      };
+    });
+    await page.locator("#not-found-locate").click();
+    await expect.poll(() => page.evaluate(() => window.__pickerCalls)).toBe(1);
+    await expect(dialog).toBeVisible();
+    await expect(status(page)).toHaveText("");
+
+    await page.evaluate(() => { window.showOpenFilePicker = undefined; });
+    await page.locator("#not-found-locate").click();
+    await expect(status(page)).toHaveText("Localizar arquivo não é suportado neste navegador");
+    await expect(dialog).toBeVisible();
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("11. popstate reabre arquivos (com flush pendente) e rota não-local limpa o editor", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.goto(server.url);
+    await writeOpfsFile(page, "", "a.md", "# A");
+    await writeOpfsFile(page, "", "b.md", "# B");
+    await installOpfsDropStub(page);
+
+    await dropFile(page, "a.md", "# A");
+    await expect(status(page)).toHaveText("a.md · Salvo");
+    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+
+    await dropFile(page, "b.md", "# B");
+    await expect(status(page)).toHaveText("b.md · Salvo");
+    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText("!");
+    await page.evaluate(() => { history.back(); });
+
+    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+    await expect(status(page)).toHaveText("a.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# A");
+    await expect.poll(() => readOpfsFile(page, "", "b.md"), { timeout: 3000 }).toBe("# B!");
+
+    await page.evaluate(() => { history.forward(); });
+    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect(status(page)).toHaveText("b.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# B!");
+
+    await page.evaluate(() => { history.back(); });
+    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+    await expect(status(page)).toHaveText("a.md · Salvo");
+
+    await page.evaluate(() => { history.back(); });
+    await expect.poll(() => page.url()).toBe(server.url);
+    await expect(status(page)).toHaveText("");
+    await expect(page.locator(".cm-line").first()).toHaveText("");
+  } finally { await server.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("12. rota/query maliciosa não normaliza nem abre modal", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    const url = server.url + "?file=local/..%2Fsegredo.md";
+    await page.goto(url);
+    await expect(page.locator("#not-found-dialog")).toBeHidden();
+    await expect(page.locator(".cm-line").first()).toHaveText("");
+    expect(page.url()).toBe(url);
+  } finally { await server.close(); }
   expect(errors).toEqual([]);
 });

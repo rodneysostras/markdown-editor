@@ -132,6 +132,16 @@ export async function installOpfsDropStub(page) {
   });
 }
 
+export async function installOpfsPickerStub(page, dirName, name) {
+  await page.evaluate(async ({ dirName, name }) => {
+    window.showOpenFilePicker = async () => {
+      const root = await navigator.storage.getDirectory();
+      const parent = dirName ? await root.getDirectoryHandle(dirName) : root;
+      return [await parent.getFileHandle(name)];
+    };
+  }, { dirName, name });
+}
+
 export async function disableFsa(page) {
   await page.evaluate(() => {
     Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {

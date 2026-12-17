@@ -428,7 +428,8 @@
       min-width: 0;
     }
 
-    #unsaved-dialog {
+    #unsaved-dialog,
+    #not-found-dialog {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       color: var(--fg);
       background: var(--bg);
@@ -439,28 +440,33 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
     }
 
-    #unsaved-dialog::backdrop {
+    #unsaved-dialog::backdrop,
+    #not-found-dialog::backdrop {
       background: rgba(0, 0, 0, 0.25);
     }
 
-    #unsaved-dialog h2 {
+    #unsaved-dialog h2,
+    #not-found-dialog h2 {
       margin: 0 0 8px;
       font-size: 16px;
     }
 
-    #unsaved-dialog p {
+    #unsaved-dialog p,
+    #not-found-dialog p {
       margin: 0 0 16px;
       font-size: 13px;
       color: var(--muted);
     }
 
-    #unsaved-dialog .unsaved-actions {
+    #unsaved-dialog .unsaved-actions,
+    #not-found-dialog .not-found-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
     }
 
-    #unsaved-dialog button {
+    #unsaved-dialog button,
+    #not-found-dialog button {
       font-family: inherit;
       font-size: 13px;
       padding: 4px 12px;
@@ -627,6 +633,14 @@
     <div class="unsaved-actions">
       <button id="unsaved-save" type="button">Salvar</button>
       <button id="unsaved-discard" type="button">Descartar</button>
+    </div>
+  </dialog>
+  <dialog id="not-found-dialog" aria-labelledby="not-found-title">
+    <h2 id="not-found-title">Arquivo não encontrado</h2>
+    <p>Não foi possível abrir o arquivo vinculado a este endereço.</p>
+    <div class="not-found-actions">
+      <button id="not-found-locate" type="button">Localizar arquivo</button>
+      <button id="not-found-cancel" type="button">Cancelar</button>
     </div>
   </dialog>
   <div id="editor"></div>
@@ -801,6 +815,38 @@
       } catch {
         return { text: null, reason: "read" };
       }
+    }
+
+    function routeFromRelativePath(value) {
+      if (typeof value !== "string") return null;
+      const match = /^local\/([^/]+)$/i.exec(value);
+      if (!match) return null;
+      let name;
+      try {
+        name = decodeURIComponent(match[1]);
+      } catch {
+        return null;
+      }
+      return localRouteForName(name);
+    }
+
+    function routeFromPathname(pathname) {
+      const basePath = new URL("./", document.baseURI).pathname;
+      if (typeof pathname !== "string" || !pathname.startsWith(basePath)) return null;
+      return routeFromRelativePath(pathname.slice(basePath.length));
+    }
+
+    function readStartupRoute() {
+      if (location.protocol !== "http:" && location.protocol !== "https:") return null;
+      const file = new URLSearchParams(location.search).get("file");
+      if (file !== null) {
+        const route = routeFromRelativePath(file);
+        if (route) {
+          window.history.replaceState(null, "", appRouteUrl(route));
+          return route;
+        }
+      }
+      return routeFromPathname(location.pathname);
     }
 
     const editorFocused = StateField.define({
@@ -2047,7 +2093,7 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || unsavedDialog.open) return;
+      if (event.key !== "Escape" || unsavedDialog.open || notFoundDialog.open) return;
       const tasksOpen = tasksNav.classList.contains("open");
       const outlineOpen = outlineNav.classList.contains("open");
       if (!tasksOpen && !outlineOpen) return;
@@ -2123,6 +2169,9 @@
 
     const statusEl = document.getElementById("status");
     const unsavedDialog = document.getElementById("unsaved-dialog");
+    const notFoundDialog = document.getElementById("not-found-dialog");
+    let missingRoute = null;
+    let navigationToken = 0;
     let fileHandle = null;
     let fileName = "";
     let readOnly = false;
@@ -2342,6 +2391,145 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function resetToEmptyDocument() {
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
+      fileHandle = null;
+      fileName = "";
+      readOnly = false;
+      currentRoute = null;
+      lastSavedText = "";
+      view.setState(EditorState.create({ doc: "", extensions: editorExtensions }));
+      renderOutline();
+      renderTasks();
+      updateDocCount();
+      currentFileStatus = "";
+      if (warningTimer !== null) {
+        clearTimeout(warningTimer);
+        warningTimer = null;
+      }
+      statusEl.textContent = "";
+    }
+
+    function applyRouteDocument(handle, route, text) {
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
+      fileHandle = handle;
+      fileName = handle.name;
+      readOnly = false;
+      currentRoute = route;
+      const doc = text.replace(/\r\n?/g, "\n");
+      openingFile = true;
+      try {
+        view.setState(EditorState.create({ doc, extensions: editorExtensions }));
+      } finally {
+        openingFile = false;
+      }
+      renderOutline();
+      renderTasks();
+      updateDocCount();
+      lastSavedText = doc;
+      view.focus();
+      showFileStatus("Salvo");
+    }
+
+    function closeNotFound() {
+      missingRoute = null;
+      if (notFoundDialog.open) notFoundDialog.close();
+    }
+
+    function openNotFound(route) {
+      missingRoute = route;
+      if (!notFoundDialog.open) notFoundDialog.showModal();
+    }
+
+    async function openRoute(route, token = navigationToken) {
+      const handle = await getHandle(route);
+      if (token !== navigationToken) return false;
+      if (!handle) {
+        resetToEmptyDocument();
+        openNotFound(route);
+        return false;
+      }
+      const read = await readHandleText(handle);
+      if (token !== navigationToken) return false;
+      if (read.text === null) {
+        resetToEmptyDocument();
+        openNotFound(route);
+        return false;
+      }
+      applyRouteDocument(handle, route, read.text);
+      return true;
+    }
+
+    notFoundDialog.addEventListener("close", () => {
+      missingRoute = null;
+    });
+    document.getElementById("not-found-cancel").addEventListener("click", closeNotFound);
+    document.getElementById("not-found-locate").addEventListener("click", async () => {
+      const route = missingRoute ?? routeFromPathname(location.pathname);
+      if (!route) {
+        closeNotFound();
+        return;
+      }
+      if (typeof window.showOpenFilePicker !== "function") {
+        showWarning("Localizar arquivo não é suportado neste navegador");
+        return;
+      }
+      let handle;
+      try {
+        [handle] = await window.showOpenFilePicker({
+          multiple: false,
+          types: [{ description: "Markdown", accept: { "text/markdown": [".md", ".markdown"] } }],
+        });
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        showWarning("Não foi possível abrir o arquivo");
+        return;
+      }
+      if (!handle || handle.kind !== "file" || !localRouteForName(handle.name)) {
+        showWarning("Só arquivos .md ou .markdown");
+        return;
+      }
+      const sameName = localRouteForName(handle.name) === route;
+      const bound = await bindHandleToRoute(handle, { preferredRoute: sameName ? route : null });
+      if (!bound) {
+        showWarning("Não foi possível abrir o arquivo");
+        return;
+      }
+      closeNotFound();
+      const read = await readHandleText(handle);
+      if (read.text === null) {
+        resetToEmptyDocument();
+        openNotFound(bound);
+        return;
+      }
+      applyRouteDocument(handle, bound, read.text);
+    });
+
+    async function handlePopState(token) {
+      const route = routeFromPathname(location.pathname);
+      if (!route) {
+        if (fileHandle && !readOnly) await flushSave();
+        if (token !== navigationToken) return;
+        resetToEmptyDocument();
+        closeNotFound();
+        return;
+      }
+      if (route === currentRoute && fileHandle) return;
+      if (fileHandle !== null && !readOnly) await flushSave();
+      if (token !== navigationToken) return;
+      closeNotFound();
+      await openRoute(route, token);
+    }
+
+    window.addEventListener("popstate", () => {
+      const token = ++navigationToken;
+      void handlePopState(token);
+    });
+
     async function openDroppedFile(items, files, fsa) {
       let handle = null;
       let name = "";
@@ -2458,6 +2646,9 @@
       },
       true,
     );
+
+    const startupRoute = readStartupRoute();
+    if (startupRoute) void openRoute(startupRoute);
   </script>
 </body>
 </html>
