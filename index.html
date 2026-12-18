@@ -60,6 +60,7 @@
       --code-bg: rgba(127, 127, 127, 0.14);
       --border: rgba(127, 127, 127, 0.28);
       --muted: #57606a;
+      --status-danger: #b55353;
       --accent: #0969da;
       --alert-note: #0969da;
       --alert-tip: #1a7f37;
@@ -84,6 +85,7 @@
         --code-bg: rgba(255, 255, 255, 0.1);
         --border: rgba(255, 255, 255, 0.18);
         --muted: #8b949e;
+        --status-danger: #ff9b9b;
         --accent: #7aa2f7;
         --alert-note: #4493f8;
         --alert-tip: #3fb950;
@@ -194,6 +196,8 @@
     #status:empty {
       display: none;
     }
+
+    .status-alert { color: var(--status-danger); }
 
     #outline-toggle,
     #tasks-toggle,
@@ -2320,7 +2324,10 @@
           renderOutline();
           renderTasks();
           updateDocCount();
-          if (!openingFile && fileHandle) scheduleSave();
+          if (!openingFile) {
+            if (isSharedRoute(currentRoute)) showSharedStatus();
+            else if (fileHandle) scheduleSave();
+          }
         }
       }),
     ];
@@ -2404,6 +2411,7 @@
     let openingFile = false;
     let dropBusy = false;
     let currentFileStatus = "";
+    let currentStatusAlert = "";
     let warningTimer = null;
     let unsavedResolve = null;
     let lastSavedText = "";
@@ -2413,16 +2421,24 @@
     let saveDirty = false;
     let writeLoop = null;
 
-    function showStatus(text) {
+    function showStatus(text, alert = "") {
       if (warningTimer !== null) {
         clearTimeout(warningTimer);
         warningTimer = null;
       }
-      statusEl.textContent = text;
+      if (!alert) {
+        statusEl.textContent = text;
+        return;
+      }
+      const span = document.createElement("span");
+      span.className = "status-alert";
+      span.textContent = alert;
+      statusEl.replaceChildren(`${text} - `, span);
     }
 
     function showFileStatus(state) {
       currentFileStatus = `${fileName} · ${state}`;
+      currentStatusAlert = "";
       showStatus(currentFileStatus);
     }
 
@@ -2430,7 +2446,7 @@
       showStatus(text);
       warningTimer = setTimeout(() => {
         warningTimer = null;
-        statusEl.textContent = currentFileStatus;
+        showStatus(currentFileStatus, currentStatusAlert);
       }, 3000);
     }
 
@@ -2632,6 +2648,7 @@
       renderTasks();
       updateDocCount();
       currentFileStatus = "";
+      currentStatusAlert = "";
       if (warningTimer !== null) {
         clearTimeout(warningTimer);
         warningTimer = null;
@@ -2668,6 +2685,12 @@
       showFileStatus("Salvo");
     }
 
+    function showSharedStatus() {
+      currentFileStatus = "Link compartilhado";
+      currentStatusAlert = view.state.doc.toString() !== lastSavedText ? "Edição não foi salva" : "";
+      showStatus(currentFileStatus, currentStatusAlert);
+    }
+
     function applySharedDocument(route, text) {
       cancelSaveTimer();
       saveDirty = false;
@@ -2677,8 +2700,7 @@
       readOnly = true;
       currentRoute = route;
       loadEditorDocument(text);
-      currentFileStatus = "Link compartilhado";
-      showStatus("Link compartilhado");
+      showSharedStatus();
     }
 
     function openInvalidShare() {
