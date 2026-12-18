@@ -2,7 +2,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import LZString from "lz-string";
 
-export const fileUrl = pathToFileURL(path.resolve("index.html")).href;
+export const fileUrl = pathToFileURL(path.resolve("dist/index.html")).href;
 
 export function routeUrl(baseUrl, route) {
   return new URL("#/" + route, new URL("./", baseUrl)).href;

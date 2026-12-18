@@ -54,7 +54,6 @@ async function copyViaButton(page) {
 }
 
 const APP_SHELL_PATHS = [
-  "/app/",
   "/app/index.html",
   "/app/manifest.webmanifest",
   "/app/icons/icon-192.png",
@@ -63,10 +62,10 @@ const APP_SHELL_PATHS = [
   "/app/icons/apple-touch-icon.png",
 ];
 
-test("1. manifest, ícones, tags do head e registro clássico", async ({ page }) => {
+test("1. manifest, ícones e tags do head", async ({ page }) => {
   const errors = collectErrors(page);
   const manifest = JSON.parse(
-    await readFile(new URL("../manifest.webmanifest", import.meta.url), "utf8"),
+    await readFile(new URL("../dist/manifest.webmanifest", import.meta.url), "utf8"),
   );
   expect(manifest).toEqual({
     id: "./",
@@ -98,13 +97,13 @@ test("1. manifest, ícones, tags do head e registro clássico", async ({ page })
     { file: "apple-touch-icon.png", width: 180, height: 180 },
   ];
   for (const { file, width, height } of iconSpecs) {
-    const bytes = await readFile(new URL(`../icons/${file}`, import.meta.url));
+    const bytes = await readFile(new URL(`../dist/icons/${file}`, import.meta.url));
     expect([...bytes.subarray(0, 8)], file).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     expect(bytes.readUInt32BE(16), `${file} width`).toBe(width);
     expect(bytes.readUInt32BE(20), `${file} height`).toBe(height);
   }
 
-  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
   expect(html).toMatch(/<link rel="manifest" href="\.\/manifest\.webmanifest">/);
   expect(html).toMatch(/<link rel="icon" type="image\/png" href="\.\/icons\/icon-192\.png">/);
   expect(html).toMatch(/<link rel="apple-touch-icon" href="\.\/icons\/apple-touch-icon\.png">/);
@@ -118,16 +117,9 @@ test("1. manifest, ícones, tags do head e registro clássico", async ({ page })
   expect(html).toMatch(/<meta name="apple-mobile-web-app-capable" content="yes">/);
   expect(html).toMatch(/<meta name="apple-mobile-web-app-title" content="Markdown">/);
 
-  const classicScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const registration = classicScripts.find((code) =>
-    code.includes('navigator.serviceWorker.register("./sw.js")'),
-  );
-  expect(registration).toBeTruthy();
-  expect(registration).toContain('location.protocol === "http:" || location.protocol === "https:"');
-  expect(registration).toContain("hadController");
-  expect(registration).toContain('sessionStorage.getItem("pwa-reloaded")');
-  expect(registration).toContain("location.reload()");
-  expect(html.indexOf(registration)).toBeLessThan(html.indexOf('<script type="module">'));
+  expect(html).not.toMatch(/<script[^>]+\bsrc=/);
+  expect(html).not.toMatch(/<link[^>]+rel="stylesheet"/);
+  expect(html).not.toMatch(/registerSW\.js/);
   expect(errors).toEqual([]);
 });
 
@@ -148,8 +140,11 @@ test("2. SW registra, controla e cacheia shell na subpasta /app/", async ({ page
     const state = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       const names = await caches.keys();
-      const cache = await caches.open("markdown-editor-v3");
-      const urls = (await cache.keys()).map((request) => request.url);
+      const urls = [];
+      for (const name of names) {
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) urls.push(request.url);
+      }
       return {
         scriptURL: navigator.serviceWorker.controller?.scriptURL ?? null,
         scope: reg.scope,
@@ -160,11 +155,11 @@ test("2. SW registra, controla e cacheia shell na subpasta /app/", async ({ page
     expect(state.scriptURL).toBeTruthy();
     expect(state.scriptURL.endsWith("/app/sw.js")).toBe(true);
     expect(state.scope.endsWith("/app/")).toBe(true);
-    expect(state.names).toContain("markdown-editor-v3");
+    expect(state.names.some((name) => name.startsWith("workbox-precache-v2-"))).toBe(true);
     for (const shellPath of APP_SHELL_PATHS) {
       expect(
-        state.urls.some((url) => url.endsWith(shellPath)),
-        `cache should contain ${shellPath}`,
+        state.urls.some((url) => new URL(url).pathname === shellPath),
+        `precache should contain ${shellPath}`,
       ).toBe(true);
     }
 
@@ -237,7 +232,9 @@ test("4. Mermaid previamente renderizado funciona offline pelo cache do SW", asy
       .poll(
         () =>
           page.evaluate(async () => {
-            const cache = await caches.open("markdown-editor-v3");
+            const names = await caches.keys();
+            if (!names.includes("mermaid-cdn")) return 0;
+            const cache = await caches.open("mermaid-cdn");
             return (await cache.keys()).filter((request) =>
               request.url.startsWith("https://cdn.jsdelivr.net/npm/mermaid@13.0.0/"),
             ).length;

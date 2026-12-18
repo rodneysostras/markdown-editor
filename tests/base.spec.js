@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
-import http from "node:http";
-import { readFile } from "node:fs/promises";
 import { fileUrl, openEditor, replaceDoc, readClipboard } from "./helpers.js";
+import { startStaticServer } from "./pwa-server.js";
 
 function collectErrors(page) {
   const errors = [];
@@ -148,19 +147,13 @@ test("undo de digitação restaura o documento", async ({ page }) => {
 
 test("página carrega via HTTP", async ({ page }) => {
   const errors = collectErrors(page);
-  const html = await readFile(new URL("../index.html", import.meta.url));
-  const server = http.createServer((req, res) => {
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const server = await startStaticServer();
   try {
-    const { port } = server.address();
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await expect(page.locator(".cm-content")).toBeVisible();
     await expect(page.getByRole("button", { name: "Copiar markdown" })).toBeVisible();
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await server.close();
   }
   expect(errors).toEqual([]);
 });
