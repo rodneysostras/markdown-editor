@@ -96,6 +96,46 @@ test("2. editar shared não sincroniza URL; Ctrl+S baixa markdown.md e reload re
   expect(errors).toEqual([]);
 });
 
+test("2b. edição em shared mostra aviso vermelho, some ao desfazer e volta após aviso temporário", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.emulateMedia({ colorScheme: "light" });
+    const doc = "# Original\n\n**forte**";
+    await page.goto(sharedUrl(server.url, doc));
+    await expect(status(page)).toHaveText("Link compartilhado");
+    await expect(status(page).locator(".status-alert")).toHaveCount(0);
+
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText(" + edit");
+    await expect(status(page)).toHaveText("Link compartilhado - Edição não foi salva");
+    const alert = status(page).locator(".status-alert");
+    await expect(alert).toHaveText("Edição não foi salva");
+    expect(await alert.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(181, 83, 83)");
+
+    await page.keyboard.press("Control+Z");
+    await expect(status(page)).toHaveText("Link compartilhado");
+    await expect(status(page).locator(".status-alert")).toHaveCount(0);
+
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText(" + edit");
+    await expect(status(page)).toHaveText("Link compartilhado - Edição não foi salva");
+    await page.locator("#share").click();
+    await expect(status(page)).toHaveText("Link copiado");
+    expect(await readClipboard(page)).toBe(sharedUrl(server.url, doc + " + edit"));
+    await expect(status(page)).toHaveText("Link compartilhado - Edição não foi salva", { timeout: 4000 });
+    await expect(status(page).locator(".status-alert")).toHaveText("Edição não foi salva");
+
+    await page.evaluate(() => { location.hash = "#/"; });
+    await expect(status(page)).toHaveText("");
+    await expect(status(page).locator(".status-alert")).toHaveCount(0);
+  } finally {
+    await server.close();
+  }
+  expect(errors).toEqual([]);
+});
+
 test("3. link truncado/malformado mostra modal e não abre documento parcial", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });

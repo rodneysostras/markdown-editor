@@ -66,6 +66,46 @@ test("1. botão de avião no header copia link do conteúdo atual", async ({ pag
   expect(errors).toEqual([]);
 });
 
+test("1b. cópia bem-sucedida pinta o avião de verde e mostra tooltip por 2s", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.goto(server.url);
+    await page.locator(".cm-content").click();
+    await replaceDoc(page, "# Feedback");
+    const share = page.locator("#share");
+    const tooltip = page.locator("#share-tooltip");
+    await expect(share).not.toHaveClass(/copied/);
+    await expect(tooltip).toBeHidden();
+
+    await share.click();
+    await expect(share).toHaveClass(/copied/);
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("Link copiado para o clipboard");
+    await expect(share).toHaveAttribute("aria-describedby", "share-tooltip");
+    expect(await share.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(26, 127, 55)");
+    const buttonBox = await share.boundingBox();
+    const tooltipBox = await tooltip.boundingBox();
+    expect(tooltipBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
+    expect(tooltipBox.x).toBeGreaterThanOrEqual(0);
+    expect(tooltipBox.x + tooltipBox.width).toBeLessThanOrEqual(1000);
+    expect(await readClipboard(page)).toBe(sharedUrl(server.url, "# Feedback"));
+
+    await page.waitForTimeout(1100);
+    await share.click();
+    await page.waitForTimeout(1100);
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toBeHidden({ timeout: 1500 });
+    await expect(share).not.toHaveClass(/copied/);
+    await expect(share).not.toHaveAttribute("aria-describedby", /share-tooltip/);
+  } finally {
+    await server.close();
+  }
+  expect(errors).toEqual([]);
+});
+
 test("2. link entre 2.001 e 32.000 copia com aviso de link longo", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
