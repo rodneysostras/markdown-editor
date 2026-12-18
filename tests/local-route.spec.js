@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openEditor, disableFsa, dropFile, installDropStub, fileUrl, readClipboard } from "./helpers.js";
+import { openEditor, disableFsa, dropFile, installDropStub, fileUrl, readClipboard, routeUrl } from "./helpers.js";
 import { installOpfsDropStub, installOpfsPickerStub, readOpfsFile, writeOpfsFile } from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
@@ -29,7 +29,7 @@ test("1. drop FSA em HTTP atualiza URL com pushState sem reload e autosave grava
     await installOpfsDropStub(page);
     await dropFile(page, "notas.md", "# Nota");
     await expect(status(page)).toHaveText("notas.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/notas.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
     expect(await page.evaluate(() => window.__marker)).toBe("same-document");
     expect(await page.evaluate(() => new URL("./", document.baseURI).href)).toBe(new URL("./", server.url).href);
     await page.locator(".cm-content").click();
@@ -53,19 +53,19 @@ test("2. mesmo nome em arquivos diferentes ganha sufixo; mesmo handle reutiliza 
     await page.evaluate(() => { window.__opfsDir = "a"; });
     await dropFile(page, "notas.md", "# A");
     await expect(status(page)).toHaveText("notas.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/notas.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
     await expect(page.locator(".cm-line").first()).toHaveText("# A");
 
     await page.evaluate(() => { window.__opfsDir = "b"; });
     await dropFile(page, "notas.md", "# B");
-    await expect.poll(() => page.url()).toBe(new URL("local/notas-2.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas-2.md"));
     await expect(page.locator(".cm-line").first()).toHaveText("# B");
 
     await page.evaluate(() => { window.__opfsDir = "a"; });
     await dropFile(page, "notas.md", "# A");
-    await expect.poll(() => page.url()).toBe(new URL("local/notas.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
     await expect(page.locator(".cm-line").first()).toHaveText("# A");
-    expect(new URL(page.url()).pathname).not.toContain("notas-3.md");
+    expect(page.url()).not.toContain("notas-3.md");
   } finally { await server.close(); }
   expect(errors).toEqual([]);
 });
@@ -78,7 +78,7 @@ test("3. falha ao persistir handle (stub não clonável) não impede abrir, edit
     await installDropStub(page);
     await dropFile(page, "notas.md", "# Nota");
     await expect(status(page)).toHaveText("notas.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/notas.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+End");
     await page.keyboard.insertText(" x");
@@ -121,7 +121,7 @@ test("5. file:// com FSA não reescreve a URL", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("6. favorito carrega rota direta via 404.html, normaliza URL e reabre handle do IndexedDB", async ({ page }) => {
+test("6. favorito em hash recarrega handle; URLs legadas local e ?file migram para hash", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
   const dialog = page.locator("#not-found-dialog");
@@ -132,18 +132,28 @@ test("6. favorito carrega rota direta via 404.html, normaliza URL e reabre handl
     await installOpfsDropStub(page);
     await dropFile(page, "notas.md", "# Nota");
     await expect(status(page)).toHaveText("notas.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/notas.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
 
     await page.reload();
     await expect(page.locator(".cm-content")).toBeVisible();
     await expect(status(page)).toHaveText("notas.md · Salvo");
-    expect(page.url()).toBe(new URL("local/notas.md", server.url).href);
+    expect(page.url()).toBe(routeUrl(server.url, "local/notas.md"));
     await expect(dialog).toBeHidden();
     await expect(page.locator(".cm-line").first()).toHaveText("# Nota");
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+A");
     await page.keyboard.press("Control+C");
     expect(await readClipboard(page)).toBe("# Nota");
+
+    await page.goto(new URL("local/notas.md", new URL("./", server.url)).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
+    await expect(status(page)).toHaveText("notas.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# Nota");
+
+    await page.goto(new URL("./?file=local%2Fnotas.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/notas.md"));
+    await expect(status(page)).toHaveText("notas.md · Salvo");
+    await expect(page.locator(".cm-line").first()).toHaveText("# Nota");
   } finally { await server.close(); }
   expect(errors).toEqual([]);
 });
@@ -158,12 +168,12 @@ test("7. rota sem handle mostra modal de erro, mantém URL e Cancelar fecha", as
     await expect(dialog.locator("h2")).toHaveText("Arquivo não encontrado");
     await expect(page.locator("#not-found-locate")).toBeVisible();
     await expect(page.locator("#not-found-cancel")).toBeVisible();
-    expect(page.url()).toBe(new URL("local/sumido.md", server.url).href);
+    expect(page.url()).toBe(routeUrl(server.url, "local/sumido.md"));
 
     await page.locator("#not-found-cancel").click();
     await expect(dialog).toBeHidden();
     await expect(page.locator(".cm-line").first()).toHaveText("");
-    expect(page.url()).toBe(new URL("local/sumido.md", server.url).href);
+    expect(page.url()).toBe(routeUrl(server.url, "local/sumido.md"));
   } finally { await server.close(); }
   expect(errors).toEqual([]);
 });
@@ -178,7 +188,7 @@ test("8. handle salvo cujo arquivo foi removido cai na modal", async ({ page }) 
     await installOpfsDropStub(page);
     await dropFile(page, "apagado.md", "# Apagado");
     await expect(status(page)).toHaveText("apagado.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/apagado.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/apagado.md"));
     await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory();
       const dir = await root.getDirectoryHandle("a");
@@ -187,7 +197,7 @@ test("8. handle salvo cujo arquivo foi removido cai na modal", async ({ page }) 
 
     await page.reload();
     await expect(page.locator("#not-found-dialog")).toBeVisible();
-    expect(page.url()).toBe(new URL("local/apagado.md", server.url).href);
+    expect(page.url()).toBe(routeUrl(server.url, "local/apagado.md"));
   } finally { await server.close(); }
   expect(errors).toEqual([]);
 });
@@ -203,7 +213,7 @@ test("9. Localizar arquivo com nome diferente vincula, abre e atualiza URL; com 
     await installOpfsPickerStub(page, "a", "novo.md");
     await page.locator("#not-found-locate").click();
     await expect(dialog).toBeHidden();
-    await expect.poll(() => page.url()).toBe(new URL("local/novo.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/novo.md"));
     await expect(status(page)).toHaveText("novo.md · Salvo");
     await expect(page.locator(".cm-line").first()).toHaveText("# Novo");
 
@@ -218,7 +228,7 @@ test("9. Localizar arquivo com nome diferente vincula, abre e atualiza URL; com 
     await installOpfsPickerStub(page, "a", "recuperado.md");
     await page.locator("#not-found-locate").click();
     await expect(dialog).toBeHidden();
-    expect(page.url()).toBe(new URL("local/recuperado.md", server.url).href);
+    expect(page.url()).toBe(routeUrl(server.url, "local/recuperado.md"));
     await expect(status(page)).toHaveText("recuperado.md · Salvo");
     await expect(page.locator(".cm-line").first()).toHaveText("# Rec");
 
@@ -268,29 +278,29 @@ test("11. popstate reabre arquivos (com flush pendente) e rota não-local limpa 
 
     await dropFile(page, "a.md", "# A");
     await expect(status(page)).toHaveText("a.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/a.md"));
 
     await dropFile(page, "b.md", "# B");
     await expect(status(page)).toHaveText("b.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/b.md"));
 
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+End");
     await page.keyboard.insertText("!");
     await page.evaluate(() => { history.back(); });
 
-    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/a.md"));
     await expect(status(page)).toHaveText("a.md · Salvo");
     await expect(page.locator(".cm-line").first()).toHaveText("# A");
     await expect.poll(() => readOpfsFile(page, "", "b.md"), { timeout: 3000 }).toBe("# B!");
 
     await page.evaluate(() => { history.forward(); });
-    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/b.md"));
     await expect(status(page)).toHaveText("b.md · Salvo");
     await expect(page.locator(".cm-line").first()).toHaveText("# B!");
 
     await page.evaluate(() => { history.back(); });
-    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/a.md"));
     await expect(status(page)).toHaveText("a.md · Salvo");
 
     await page.evaluate(() => { history.back(); });
@@ -310,6 +320,12 @@ test("12. rota/query maliciosa não normaliza nem abre modal", async ({ page }) 
     await expect(page.locator("#not-found-dialog")).toBeHidden();
     await expect(page.locator(".cm-line").first()).toHaveText("");
     expect(page.url()).toBe(url);
+
+    const hashUrl = server.url + "#/local/..%2Fsegredo.md";
+    await page.goto(hashUrl);
+    await expect(page.locator("#not-found-dialog")).toBeHidden();
+    await expect(page.locator(".cm-line").first()).toHaveText("");
+    expect(page.url()).toBe(hashUrl);
   } finally { await server.close(); }
   expect(errors).toEqual([]);
 });
@@ -333,11 +349,11 @@ test("13. falha no save pendente em popstate mantém documento, URL e status de 
 
     await dropFile(page, "a.md", "# A");
     await expect(status(page)).toHaveText("a.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/a.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/a.md"));
 
     await dropFile(page, "b.md", "# B");
     await expect(status(page)).toHaveText("b.md · Salvo");
-    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/b.md"));
 
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+End");
@@ -346,12 +362,12 @@ test("13. falha no save pendente em popstate mantém documento, URL e status de 
     await page.evaluate(() => { history.back(); });
 
     await expect(status(page)).toHaveText("b.md · Falha ao salvar");
-    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/b.md"));
     await expect(page.locator(".cm-line").first()).toHaveText("# B!");
     expect(await readOpfsFile(page, "", "b.md")).toBe("# B");
 
     await page.evaluate(() => { history.back(); });
-    await expect.poll(() => page.url()).toBe(new URL("local/b.md", server.url).href);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/b.md"));
     await expect(status(page)).toHaveText("b.md · Falha ao salvar");
     await expect(page.locator(".cm-line").first()).toHaveText("# B!");
 

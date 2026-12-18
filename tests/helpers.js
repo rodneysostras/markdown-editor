@@ -3,6 +3,10 @@ import { pathToFileURL } from "node:url";
 
 export const fileUrl = pathToFileURL(path.resolve("index.html")).href;
 
+export function routeUrl(baseUrl, route) {
+  return new URL("#/" + route, new URL("./", baseUrl)).href;
+}
+
 export async function openEditor(page) {
   await page.goto(fileUrl);
   await page.locator(".cm-content").click();
