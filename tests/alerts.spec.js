@@ -315,6 +315,8 @@ test("5. clique no título posiciona o cursor no cabeçalho e revela a fonte", a
   expect(await page.evaluate(() => document.activeElement?.classList.contains("cm-content") ?? false)).toBe(true);
 
   await line(page, 3).click();
+  await expect(title(page)).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
   await expect(title(page)).toHaveText("Nota");
 
   await page.keyboard.press("Control+Home");

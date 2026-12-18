@@ -1,6 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { openEditor, replaceDoc, readClipboard } from "./helpers.js";
+import {
+  openEditor,
+  replaceDoc,
+  readClipboard,
+  writeOpfsFile,
+  installOpfsDropStub,
+  dropFile,
+  routeUrl,
+  sharedUrl,
+} from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
 function collectErrors(page) {
@@ -139,7 +148,7 @@ test("2. SW registra, controla e cacheia shell na subpasta /app/", async ({ page
     const state = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       const names = await caches.keys();
-      const cache = await caches.open("markdown-editor-v1");
+      const cache = await caches.open("markdown-editor-v3");
       const urls = (await cache.keys()).map((request) => request.url);
       return {
         scriptURL: navigator.serviceWorker.controller?.scriptURL ?? null,
@@ -151,7 +160,7 @@ test("2. SW registra, controla e cacheia shell na subpasta /app/", async ({ page
     expect(state.scriptURL).toBeTruthy();
     expect(state.scriptURL.endsWith("/app/sw.js")).toBe(true);
     expect(state.scope.endsWith("/app/")).toBe(true);
-    expect(state.names).toContain("markdown-editor-v1");
+    expect(state.names).toContain("markdown-editor-v3");
     for (const shellPath of APP_SHELL_PATHS) {
       expect(
         state.urls.some((url) => url.endsWith(shellPath)),
@@ -228,7 +237,7 @@ test("4. Mermaid previamente renderizado funciona offline pelo cache do SW", asy
       .poll(
         () =>
           page.evaluate(async () => {
-            const cache = await caches.open("markdown-editor-v1");
+            const cache = await caches.open("markdown-editor-v3");
             return (await cache.keys()).filter((request) =>
               request.url.startsWith("https://cdn.jsdelivr.net/npm/mermaid@13.0.0/"),
             ).length;
@@ -283,4 +292,62 @@ test("5. file:// não registra service worker e continua editável", async ({ pa
   await expect(page.locator("input.cm-task-checkbox")).toHaveCount(1);
   expect(await copyViaButton(page)).toBe(doc);
   expect(errors).toEqual([]);
+});
+
+test("6. rota local offline reabre o arquivo pelo SW e IndexedDB", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90000);
+  const errors = collectErrors(page);
+  const server = await startStaticServer();
+  const doc = "# Offline\n\n**forte**";
+  try {
+    await page.goto(server.url);
+    await waitControlledReady(page);
+    await writeOpfsFile(page, "", "offline.md", doc);
+    await installOpfsDropStub(page);
+    await dropFile(page, "offline.md", doc);
+    await expect.poll(() => page.url()).toBe(routeUrl(server.url, "local/offline.md"));
+    await expect(page.locator("#status")).toHaveText("offline.md · Salvo");
+
+    await context.setOffline(true);
+    await page.reload({ timeout: 30000 });
+    await expect(page.locator(".cm-content")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("#status")).toHaveText("offline.md · Salvo", { timeout: 30000 });
+    expect(page.url()).toMatch(/\/app\/#\/local\/offline\.md$/);
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+Home");
+    await expect(page.locator(".cm-strong")).toHaveText("forte", { timeout: 15000 });
+    expect(await copyViaButton(page)).toBe(doc);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.setOffline(false).catch(() => {});
+    await server.close();
+  }
+});
+
+test("7. rota compartilhada recarrega offline com LZ-string do cache", async ({ page, context }) => {
+  test.setTimeout(90000);
+  const errors = collectErrors(page);
+  const server = await startStaticServer();
+  const doc = "# Offline\n\n**forte**\n\nfim";
+  const url = sharedUrl(server.url, doc);
+  try {
+    await page.goto(server.url);
+    await waitControlledReady(page);
+    await page.evaluate((hash) => { location.hash = hash; }, new URL(url).hash);
+    await expect(page.locator("#status")).toHaveText("Link compartilhado");
+    await context.setOffline(true);
+    await page.reload({ timeout: 30000 });
+    await expect(page.locator(".cm-content")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("#status")).toHaveText("Link compartilhado", { timeout: 30000 });
+    await expect(page.locator(".cm-line").first()).toHaveText("# Offline");
+    await expect(page.locator(".cm-strong")).toHaveText("forte", { timeout: 15000 });
+    expect(await copyViaButton(page)).toBe(doc);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.setOffline(false).catch(() => {});
+    await server.close();
+  }
 });

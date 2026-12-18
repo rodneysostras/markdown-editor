@@ -48,7 +48,7 @@ test("1. contador começa vazio e fica ao lado do botão copiar com estilo do st
   expect(styles.fontFamily).toBe(styles.statusFontFamily);
   expect(styles.color).toBe(styles.statusColor);
   expect(styles.parentId).toBe("top-right");
-  expect(styles.children).toEqual(["doc-count", "copy", "tasks-toggle"]);
+  expect(styles.children).toEqual(["doc-count", "copy", "share", "tasks-toggle"]);
 
   const countBox = await count.boundingBox();
   const copyBox = await copyButton(page).boundingBox();
@@ -126,10 +126,10 @@ test("4. contador acompanha o grupo do topo direito quando tarefas abre e contin
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1000, height: 800 });
   await openEditor(page);
-  await replaceDoc(page, "# Um");
+  await replaceDoc(page, "# Um\n\n- [ ] a");
   const count = counter(page);
   const copy = copyButton(page);
-  await expect(count).toHaveText("1 linha · 4 caracteres");
+  await expect(count).toHaveText("3 linhas · 13 caracteres");
 
   const beforeCount = await count.boundingBox();
   const beforeCopy = await copy.boundingBox();
@@ -139,12 +139,25 @@ test("4. contador acompanha o grupo do topo direito quando tarefas abre e contin
   await expect(page.locator("#tasks")).toBeVisible();
   await page.waitForTimeout(300);
   const drawerBox = await page.locator("#tasks").boundingBox();
+  expect(Math.abs(drawerBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(drawerBox.y + drawerBox.height - 800)).toBeLessThanOrEqual(2);
+  const firstTaskItem = await page.locator("#tasks .tasks-item").first().boundingBox();
+  expect(firstTaskItem.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItem.y).toBeLessThan(48);
+  const headerBox = await page.locator("#topbar").boundingBox();
+  expect(Math.abs(headerBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(headerBox.x + headerBox.width - 740)).toBeLessThanOrEqual(2);
   const afterCount = await count.boundingBox();
   const afterCopy = await copy.boundingBox();
   expect(afterCopy.x).toBeLessThan(beforeCopy.x);
   expect(Math.abs(afterCount.x - beforeCount.x - (afterCopy.x - beforeCopy.x))).toBeLessThanOrEqual(2);
   expect(afterCount.x + afterCount.width).toBeLessThanOrEqual(afterCopy.x);
-  expect(afterCount.x + afterCount.width).toBeLessThanOrEqual(drawerBox.x);
+  for (const box of [afterCount, afterCopy]) {
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(49);
+    expect(box.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
+  }
   expect(Math.abs((await centerY(count)) - (await centerY(copy)))).toBeLessThanOrEqual(1);
   await expect(count).toBeVisible();
   expect(errors).toEqual([]);
@@ -158,24 +171,52 @@ test("5. contador some quando não cabe ao lado do índice e volta quando o espa
   const count = counter(page);
   await expect(count).toHaveText("3 linhas · 13 caracteres");
 
-  await page.getByRole("button", { name: "Índice" }).click();
-  await page.getByRole("button", { name: "Tarefas" }).click();
-  await page.locator("#outline-resize").focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
-  await page.locator("#tasks-resize").focus();
-  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowLeft");
+  await expect(count).toBeVisible();
 
-  const widths = await page.evaluate(() => ({
-    outline: getComputedStyle(document.documentElement).getPropertyValue("--outline-w").trim(),
-    tasks: getComputedStyle(document.documentElement).getPropertyValue("--tasks-w").trim(),
-  }));
-  expect(widths).toEqual({ outline: "388px", tasks: "372px" });
+  await page.setViewportSize({ width: 360, height: 800 });
   await expect(count).toBeHidden();
 
-  await page.waitForTimeout(300);
-  await page.getByRole("button", { name: "Índice" }).click();
-  await expect(page.locator("#outline")).toBeHidden();
+  await page.setViewportSize({ width: 1000, height: 800 });
   await expect(count).toBeVisible();
   await expect(count).toHaveText("3 linhas · 13 caracteres");
+  expect(errors).toEqual([]);
+});
+
+test("6. contador some em push estreito e volta ao fechar com header deslocado", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openEditor(page);
+  await replaceDoc(page, "# Um\n\n- [ ] a");
+  const count = counter(page);
+  await expect(count).toHaveText("3 linhas · 13 caracteres");
+  await expect(count).toBeVisible();
+
+  const dragHandle = async (fromX, toX) => {
+    await page.mouse.move(fromX, 450);
+    await page.mouse.down();
+    await page.mouse.move(toX, 450, { steps: 8 });
+    await page.mouse.up();
+  };
+  await page.getByRole("button", { name: "Índice" }).click();
+  await page.getByRole("button", { name: "Tarefas" }).click();
+  await dragHandle(260, 400);
+  await dragHandle(740, 640);
+  await expect
+    .poll(async () => (await page.locator("#topbar").boundingBox()).width, { timeout: 2000 })
+    .toBeLessThanOrEqual(242);
+  const headerBox = await page.locator("#topbar").boundingBox();
+  expect(Math.abs(headerBox.width - 240)).toBeLessThanOrEqual(2);
+  await expect(count).toBeHidden();
+
+  await page.getByRole("button", { name: "Tarefas" }).click();
+  await page.waitForTimeout(350);
+  await expect(count).toBeVisible();
+  const headerAfter = await page.locator("#topbar").boundingBox();
+  const countBox = await count.boundingBox();
+  const toggleBox = await page.locator("#outline-toggle").boundingBox();
+  expect(countBox.x).toBeGreaterThanOrEqual(toggleBox.x + toggleBox.width);
+  expect(Math.abs(headerAfter.x - 400)).toBeLessThanOrEqual(2);
+  expect(Math.abs(headerAfter.width - 600)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
