@@ -104,7 +104,9 @@ test("1. manifest, ícones e tags do head", async ({ page }) => {
   }
 
   const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
-  expect(html).toMatch(/<link rel="manifest" href="\.\/manifest\.webmanifest">/);
+  expect(
+    html.match(/<link rel="manifest" href="\.\/manifest\.webmanifest">/g),
+  ).toHaveLength(1);
   expect(html).toMatch(/<link rel="icon" type="image\/png" href="\.\/icons\/icon-192\.png">/);
   expect(html).toMatch(/<link rel="apple-touch-icon" href="\.\/icons\/apple-touch-icon\.png">/);
   expect(html).toMatch(

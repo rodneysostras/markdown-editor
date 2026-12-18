@@ -30,7 +30,7 @@ npm install
 npm run dev       # servidor de desenvolvimento
 npm run build     # gera dist/ (single-file + PWA)
 npm run preview   # serve dist/ localmente
-npm run test:e2e  # suíte Playwright
+npm run test:e2e  # suíte Playwright (exige npm run build antes; usa dist/)
 npm run check     # Biome + build + testes E2E
 ```
 
