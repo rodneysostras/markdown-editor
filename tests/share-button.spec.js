@@ -118,6 +118,12 @@ test("3. link acima de 32.000 não copia, abre modal e Baixar .md baixa o markdo
 
     await page.locator("#share").click();
     await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(downloads).toBe(0);
+
+    await page.locator("#share").click();
+    await expect(dialog).toBeVisible();
     const downloadPromise = page.waitForEvent("download");
     await page.locator("#share-limit-download").click();
     const download = await downloadPromise;
@@ -173,5 +179,38 @@ test("5. file:// recusa compartilhar por link sem tocar no clipboard", async ({ 
   await expect(page.locator("#invalid-share-dialog")).toBeHidden();
   await expect(page.locator("#unsaved-dialog")).toBeHidden();
   await expect(page.locator("#not-found-dialog")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("6. modal de limite fecha ao voltar no histórico e mostra o documento da rota anterior", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  const dialog = page.locator("#share-limit-dialog");
+  try {
+    const previous = "# Anterior\n\n**ok**";
+    await page.goto(sharedUrl(server.url, previous));
+    await expect(page.locator(".cm-line").first()).toHaveText("# Anterior");
+
+    await page.goto(server.url);
+    const doc = makeLargeDoc(6000);
+    expect(sharedUrl(server.url, doc).length).toBeGreaterThan(32000);
+    // shortcut: keyboard.insertText over 6k lines takes minutes; paste inserts same markdown in one transaction, upgrade if editor paste diverges from typing
+    await page.evaluate((text) => navigator.clipboard.writeText(text), doc);
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+V");
+    await page.evaluate(() => navigator.clipboard.writeText("SENTINEL"));
+    let downloads = 0;
+    page.on("download", () => downloads++);
+
+    await page.locator("#share").click();
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect(dialog).toBeHidden();
+    await expect(page.locator(".cm-line").first()).toHaveText("# Anterior");
+    expect(downloads).toBe(0);
+  } finally {
+    await server.close();
+  }
   expect(errors).toEqual([]);
 });

@@ -82,6 +82,10 @@ test("2. editar shared não sincroniza URL; Ctrl+S baixa markdown.md e reload re
     expect(await readFile(await download.path(), "utf8")).toBe(doc + " + edit");
     await expect(status(page)).toHaveText("Download iniciado");
 
+    await page.locator("#share").click();
+    await expect(status(page)).toHaveText("Link copiado");
+    expect(await readClipboard(page)).toBe(sharedUrl(server.url, doc + " + edit"));
+
     await page.reload();
     await expect(page.locator(".cm-line").first()).toHaveText("# Original");
     await expect(status(page)).toHaveText("Link compartilhado");

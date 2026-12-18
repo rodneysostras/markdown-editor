@@ -2545,6 +2545,7 @@
     }
 
     function resetToEmptyDocument() {
+      closeShareLimit();
       cancelSaveTimer();
       saveDirty = false;
       lastWriteFailed = false;
@@ -2566,6 +2567,7 @@
     }
 
     function loadEditorDocument(text) {
+      closeShareLimit();
       const doc = text.replace(/\r\n?/g, "\n");
       openingFile = true;
       try {
@@ -2612,6 +2614,10 @@
 
     function closeInvalidShare() {
       if (invalidShareDialog.open) invalidShareDialog.close();
+    }
+
+    function closeShareLimit() {
+      if (shareLimitDialog.open) shareLimitDialog.close();
     }
 
     function openSharedRoute(route) {
@@ -2727,6 +2733,7 @@
           return;
         }
       }
+      closeShareLimit();
       if (!route) {
         resetToEmptyDocument();
         closeNotFound();
