@@ -3,8 +3,22 @@ import { EditorState, StateField, StateEffect } from "@codemirror/state";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import LZString from "lz-string";
 import { clamp } from "../shared/util.js";
+import {
+  appRouteUrl,
+  decodeSharedRoute,
+  getCurrentRoute,
+  getHandledHref,
+  isSharedRoute,
+  localRouteForName,
+  readStartupRoute,
+  routeFromHash,
+  setCurrentRoute,
+  setHandledHref,
+  setHistoryUrl,
+  sharedRouteForText,
+} from "../domains/files/routes.js";
+import { bindHandleToRoute, getHandle, readHandleText } from "../domains/files/handles.js";
 import "./app.css";
 import "./pwa.js";
 
@@ -21,247 +35,6 @@ let mermaidPromise = null;
 let lastMermaidTheme = null;
 let mermaidSeq = 0;
 let mermaidEpoch = 0;
-let currentRoute = null;
-
-function localRouteForName(name) {
-  if (typeof name !== "string" || name === "." || name === "..") return null;
-  if (!/\.(md|markdown)$/i.test(name)) return null;
-  if (/[\/\\\u0000-\u001f]/.test(name)) return null;
-  return "local/" + encodeURIComponent(name);
-}
-
-function appRouteUrl(route) {
-  return new URL("#/" + route, document.baseURI).href;
-}
-
-function setHistoryUrl(url, history = "push") {
-  if (url !== location.href) {
-    window.history[history === "replace" ? "replaceState" : "pushState"](null, "", url);
-  }
-  handledHref = location.href;
-}
-
-function isLocalRoute(route) {
-  if (typeof route !== "string" || !route.startsWith("local/")) return false;
-  let name;
-  try {
-    name = decodeURIComponent(route.slice("local/".length));
-  } catch {
-    return false;
-  }
-  return localRouteForName(name) === route;
-}
-
-async function openHandleDb() {
-  return new Promise((resolve, reject) => {
-    let request;
-    try {
-      request = indexedDB.open("markdown-editor", 1);
-    } catch (error) {
-      reject(error);
-      return;
-    }
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains("handles")) {
-        db.createObjectStore("handles", { keyPath: "path" });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error("IndexedDB blocked"));
-  });
-}
-
-async function getHandle(route) {
-  let db = null;
-  try {
-    db = await openHandleDb();
-    return await new Promise((resolve, reject) => {
-      let request;
-      try {
-        request = db.transaction("handles", "readonly").objectStore("handles").get(route);
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      request.onsuccess = () => resolve(request.result?.handle ?? null);
-      request.onerror = () => reject(request.error);
-    });
-  } catch {
-    return null;
-  } finally {
-    try {
-      db?.close();
-    } catch {}
-  }
-}
-
-async function persistHandle(route, handle) {
-  let db = null;
-  try {
-    db = await openHandleDb();
-    await new Promise((resolve, reject) => {
-      let transaction;
-      try {
-        transaction = db.transaction("handles", "readwrite");
-        transaction.objectStore("handles").put({ path: route, handle });
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error || new Error("aborted"));
-    });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    try {
-      db?.close();
-    } catch {}
-  }
-}
-
-async function sameEntry(a, b) {
-  try {
-    if (a && b && typeof a.isSameEntry === "function") return await a.isSameEntry(b);
-  } catch {}
-  return false;
-}
-
-async function routeForHandle(handle, preferredRoute = null) {
-  if (isLocalRoute(preferredRoute)) return preferredRoute;
-  if (localRouteForName(handle?.name) === null) return null;
-  const extension = /\.(md|markdown)$/i.exec(handle.name)[0];
-  const stem = handle.name.slice(0, -extension.length);
-  for (let index = 1; ; index++) {
-    const name = index === 1 ? handle.name : `${stem}-${index}${extension}`;
-    const route = localRouteForName(name);
-    if (!route) return null;
-    const existing = await getHandle(route);
-    if (!existing) return route;
-    if (await sameEntry(handle, existing)) return route;
-  }
-}
-
-async function bindHandleToRoute(handle, { preferredRoute = null, history = "push" } = {}) {
-  const route = await routeForHandle(handle, preferredRoute);
-  if (!route) return null;
-  await persistHandle(route, handle);
-  if (location.protocol === "http:" || location.protocol === "https:") {
-    setHistoryUrl(appRouteUrl(route), history);
-  }
-  currentRoute = route;
-  return route;
-}
-
-async function requestFilePermission(handle) {
-  if (!handle) return false;
-  try {
-    const hasQuery = typeof handle.queryPermission === "function";
-    const hasRequest = typeof handle.requestPermission === "function";
-    if (!hasQuery && !hasRequest) return true;
-    let permission = "granted";
-    if (hasQuery) permission = await handle.queryPermission({ mode: "readwrite" });
-    if (permission === "prompt" && hasRequest) {
-      permission = await handle.requestPermission({ mode: "readwrite" });
-    }
-    return permission === "granted";
-  } catch {
-    return false;
-  }
-}
-
-async function readHandleText(handle) {
-  if (!(await requestFilePermission(handle))) return { text: null, reason: "permission" };
-  try {
-    const file = await handle.getFile();
-    return { text: await file.text(), reason: null };
-  } catch {
-    return { text: null, reason: "read" };
-  }
-}
-
-function routeFromRelativePath(value) {
-  if (typeof value !== "string") return null;
-  const match = /^local\/([^/]+)$/i.exec(value);
-  if (!match) return null;
-  let name;
-  try {
-    name = decodeURIComponent(match[1]);
-  } catch {
-    return null;
-  }
-  return localRouteForName(name);
-}
-
-function routeFromHash(hash = location.hash) {
-  if (typeof hash !== "string" || !hash.startsWith("#/")) return null;
-  const value = hash.slice(2);
-  const route = routeFromRelativePath(value);
-  if (route) return route;
-  if (value.startsWith("shared/")) return value;
-  return null;
-}
-
-function textChecksum(text) {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
-function sharedRouteForText(text) {
-  return "shared/" + textChecksum(text) + "-" + LZString.compressToEncodedURIComponent(text);
-}
-
-function isSharedRoute(route) {
-  return typeof route === "string" && route.startsWith("shared/");
-}
-
-function decodeSharedRoute(route) {
-  if (typeof route !== "string") return null;
-  const match = /^shared\/([0-9a-f]{8})-([A-Za-z0-9+$-]*)$/.exec(route);
-  if (!match) return null;
-  let text;
-  try {
-    text = LZString.decompressFromEncodedURIComponent(match[2]);
-  } catch {
-    return null;
-  }
-  if (typeof text !== "string" || textChecksum(text) !== match[1]) return null;
-  return text;
-}
-
-function routeFromPathname(pathname) {
-  const basePath = new URL("./", document.baseURI).pathname;
-  if (typeof pathname !== "string" || !pathname.startsWith(basePath)) return null;
-  return routeFromRelativePath(pathname.slice(basePath.length));
-}
-
-function readStartupRoute() {
-  if (location.protocol !== "http:" && location.protocol !== "https:") return null;
-  const hashRoute = routeFromHash();
-  if (hashRoute) return hashRoute;
-  const file = new URLSearchParams(location.search).get("file");
-  if (file !== null) {
-    const route = routeFromRelativePath(file);
-    if (route) {
-      setHistoryUrl(appRouteUrl(route), "replace");
-      return route;
-    }
-  }
-  const route = routeFromPathname(location.pathname);
-  if (route) {
-    setHistoryUrl(appRouteUrl(route), "replace");
-    return route;
-  }
-  return null;
-}
 
 const editorFocused = StateField.define({
   create: () => true,
@@ -1642,7 +1415,7 @@ const editorExtensions = [
       updateDocCount();
       if (!openingFile) {
         if (fileHandle) scheduleSave();
-        else if (isSharedRoute(currentRoute)) showSharedStatus();
+        else if (isSharedRoute(getCurrentRoute())) showSharedStatus();
       }
     }
   }),
@@ -1720,7 +1493,6 @@ const SHARE_WARN_URL_LENGTH = 2000;
 const SHARE_MAX_URL_LENGTH = 32000;
 let missingRoute = null;
 let navigationToken = 0;
-let handledHref = location.href;
 let fileHandle = null;
 let fileName = "";
 let readOnly = false;
@@ -1957,7 +1729,7 @@ function resetToEmptyDocument() {
   fileHandle = null;
   fileName = "";
   readOnly = false;
-  currentRoute = null;
+  setCurrentRoute(null);
   lastSavedText = "";
   view.setState(EditorState.create({ doc: "", extensions: editorExtensions }));
   renderOutline();
@@ -1996,7 +1768,7 @@ function applyRouteDocument(handle, route, text) {
   fileHandle = handle;
   fileName = handle.name;
   readOnly = false;
-  currentRoute = route;
+  setCurrentRoute(route);
   loadEditorDocument(text);
   showFileStatus("Salvo");
 }
@@ -2014,7 +1786,7 @@ function applySharedDocument(route, text) {
   fileHandle = null;
   fileName = "";
   readOnly = true;
-  currentRoute = route;
+  setCurrentRoute(route);
   loadEditorDocument(text);
   showSharedStatus();
 }
@@ -2128,14 +1900,15 @@ document.getElementById("not-found-locate").addEventListener("click", async () =
 });
 
 function restoreRouteUrl() {
-  if (!currentRoute) return;
+  const route = getCurrentRoute();
+  if (!route) return;
   if (location.protocol !== "http:" && location.protocol !== "https:") return;
-  setHistoryUrl(appRouteUrl(currentRoute));
+  setHistoryUrl(appRouteUrl(route));
 }
 
 async function handlePopState(token) {
   const route = routeFromHash();
-  if (route && route === currentRoute) return;
+  if (route && route === getCurrentRoute()) return;
   if (fileHandle && !readOnly) {
     const ok = await flushSave();
     if (token !== navigationToken) return;
@@ -2163,8 +1936,8 @@ async function handlePopState(token) {
 }
 
 function onLocationChange() {
-  if (location.href === handledHref) return;
-  handledHref = location.href;
+  if (location.href === getHandledHref()) return;
+  setHandledHref(location.href);
   const token = ++navigationToken;
   void handlePopState(token);
 }
@@ -2239,7 +2012,7 @@ async function openDroppedFile(items, files, fsa) {
   saveDirty = false;
   lastWriteFailed = false;
   fileHandle = fsa ? handle : null;
-  if (!fsa) currentRoute = null;
+  if (!fsa) setCurrentRoute(null);
   fileName = name;
   readOnly = !fsa;
   const doc = text.replace(/\r\n?/g, "\n");
