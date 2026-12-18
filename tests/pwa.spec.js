@@ -8,6 +8,7 @@ import {
   installOpfsDropStub,
   dropFile,
   routeUrl,
+  sharedUrl,
 } from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
@@ -317,6 +318,31 @@ test("6. rota local offline reabre o arquivo pelo SW e IndexedDB", async ({
     expect(page.url()).toMatch(/\/app\/#\/local\/offline\.md$/);
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+Home");
+    await expect(page.locator(".cm-strong")).toHaveText("forte", { timeout: 15000 });
+    expect(await copyViaButton(page)).toBe(doc);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.setOffline(false).catch(() => {});
+    await server.close();
+  }
+});
+
+test("7. rota compartilhada recarrega offline com LZ-string do cache", async ({ page, context }) => {
+  test.setTimeout(90000);
+  const errors = collectErrors(page);
+  const server = await startStaticServer();
+  const doc = "# Offline\n\n**forte**\n\nfim";
+  const url = sharedUrl(server.url, doc);
+  try {
+    await page.goto(server.url);
+    await waitControlledReady(page);
+    await page.evaluate((hash) => { location.hash = hash; }, new URL(url).hash);
+    await expect(page.locator("#status")).toHaveText("Link compartilhado");
+    await context.setOffline(true);
+    await page.reload({ timeout: 30000 });
+    await expect(page.locator(".cm-content")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("#status")).toHaveText("Link compartilhado", { timeout: 30000 });
+    await expect(page.locator(".cm-line").first()).toHaveText("# Offline");
     await expect(page.locator(".cm-strong")).toHaveText("forte", { timeout: 15000 });
     expect(await copyViaButton(page)).toBe(doc);
     expect(errors).toEqual([]);
