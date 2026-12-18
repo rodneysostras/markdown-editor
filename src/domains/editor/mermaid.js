@@ -15,7 +15,7 @@ export function bumpMermaidEpoch() {
 
 export function loadMermaid() {
   if (!mermaidPromise) {
-    mermaidPromise = import(MERMAID_URL)
+    mermaidPromise = import(/* @vite-ignore */ MERMAID_URL)
       .then((mod) => mod.default ?? mod)
       .catch((error) => {
         mermaidPromise = null;
