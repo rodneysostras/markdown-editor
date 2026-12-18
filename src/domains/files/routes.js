@@ -17,15 +17,23 @@ export function setCurrentRoute(route) {
   state.currentRoute = route;
 }
 
+function hasUnsafeNameChar(name) {
+  for (const char of name) {
+    const code = char.codePointAt(0);
+    if (char === "/" || char === "\\" || code <= 0x1f) return true;
+  }
+  return false;
+}
+
 export function localRouteForName(name) {
   if (typeof name !== "string" || name === "." || name === "..") return null;
   if (!/\.(md|markdown)$/i.test(name)) return null;
-  if (/[/\\\u0000-\u001f]/.test(name)) return null;
-  return "local/" + encodeURIComponent(name);
+  if (hasUnsafeNameChar(name)) return null;
+  return `local/${encodeURIComponent(name)}`;
 }
 
 export function appRouteUrl(route) {
-  return new URL("#/" + route, document.baseURI).href;
+  return new URL(`#/${route}`, document.baseURI).href;
 }
 
 export function setHistoryUrl(url, history = "push") {

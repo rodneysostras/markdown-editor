@@ -17,13 +17,17 @@
   font-size: 13px;
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform 0.18s ease, visibility 0s linear 0.18s;
+  transition:
+    transform 0.18s ease,
+    visibility 0s linear 0.18s;
 }
 
 #tasks.open {
   transform: translateX(0);
   visibility: visible;
-  transition: transform 0.18s ease, visibility 0s;
+  transition:
+    transform 0.18s ease,
+    visibility 0s;
 }
 
 .tasks-row {
