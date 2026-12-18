@@ -1,7 +1,22 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import LZString from "lz-string";
 
 export const fileUrl = pathToFileURL(path.resolve("index.html")).href;
+
+export function routeUrl(baseUrl, route) {
+  return new URL("#/" + route, new URL("./", baseUrl)).href;
+}
+
+export function sharedUrl(baseUrl, text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const checksum = (hash >>> 0).toString(16).padStart(8, "0");
+  return routeUrl(baseUrl, `shared/${checksum}-${LZString.compressToEncodedURIComponent(text)}`);
+}
 
 export async function openEditor(page) {
   await page.goto(fileUrl);

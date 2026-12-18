@@ -195,32 +195,9 @@
       display: none;
     }
 
-    #outline-toggle {
-      flex: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 28px;
-      padding: 0;
-      border-radius: 6px;
-      border: 1px solid var(--btn-border);
-      background: var(--btn-bg);
-      color: var(--btn-fg);
-      cursor: pointer;
-      opacity: 0.8;
-    }
-
-    #outline-toggle:hover {
-      opacity: 1;
-    }
-
-    #outline-toggle:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
-
-    #tasks-toggle {
+    #outline-toggle,
+    #tasks-toggle,
+    #share {
       flex: none;
       display: inline-flex;
       align-items: center;
@@ -237,11 +214,15 @@
       pointer-events: auto;
     }
 
-    #tasks-toggle:hover {
+    #outline-toggle:hover,
+    #tasks-toggle:hover,
+    #share:hover {
       opacity: 1;
     }
 
-    #tasks-toggle:focus-visible {
+    #outline-toggle:focus-visible,
+    #tasks-toggle:focus-visible,
+    #share:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
@@ -436,7 +417,9 @@
     }
 
     #unsaved-dialog,
-    #not-found-dialog {
+    #not-found-dialog,
+    #invalid-share-dialog,
+    #share-limit-dialog {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       color: var(--fg);
       background: var(--bg);
@@ -448,32 +431,42 @@
     }
 
     #unsaved-dialog::backdrop,
-    #not-found-dialog::backdrop {
+    #not-found-dialog::backdrop,
+    #invalid-share-dialog::backdrop,
+    #share-limit-dialog::backdrop {
       background: rgba(0, 0, 0, 0.25);
     }
 
     #unsaved-dialog h2,
-    #not-found-dialog h2 {
+    #not-found-dialog h2,
+    #invalid-share-dialog h2,
+    #share-limit-dialog h2 {
       margin: 0 0 8px;
       font-size: 16px;
     }
 
     #unsaved-dialog p,
-    #not-found-dialog p {
+    #not-found-dialog p,
+    #invalid-share-dialog p,
+    #share-limit-dialog p {
       margin: 0 0 16px;
       font-size: 13px;
       color: var(--muted);
     }
 
     #unsaved-dialog .unsaved-actions,
-    #not-found-dialog .not-found-actions {
+    #not-found-dialog .not-found-actions,
+    #invalid-share-dialog .invalid-share-actions,
+    #share-limit-dialog .share-limit-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
     }
 
     #unsaved-dialog button,
-    #not-found-dialog button {
+    #not-found-dialog button,
+    #invalid-share-dialog button,
+    #share-limit-dialog button {
       font-family: inherit;
       font-size: 13px;
       padding: 4px 12px;
@@ -572,12 +565,15 @@
       fill: currentColor;
       vertical-align: middle;
     }
+    .cm-block-wrap {
+      padding: 8px 0;
+    }
     .cm-code-block {
       font-family: var(--mono);
       background: var(--code-bg);
       border-radius: 8px;
       padding: 12px 14px;
-      margin: 8px 0;
+      margin: 0;
       overflow-x: auto;
       white-space: pre;
       font-size: 0.9em;
@@ -591,11 +587,11 @@
       letter-spacing: 0.06em;
       margin-bottom: 6px;
     }
-    .cm-mermaid-block { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; margin: 8px 0; overflow-x: auto; cursor: pointer; }
+    .cm-mermaid-block { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; margin: 0; overflow-x: auto; cursor: pointer; }
     .cm-mermaid-block svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
     .cm-mermaid-loading { font-family: var(--mono); font-size: 0.85em; color: var(--muted); }
     .cm-mermaid-block.cm-mermaid-fallback { background: transparent; padding: 0; cursor: default; }
-    .cm-table-wrap { overflow-x: auto; margin: 10px 0; }
+    .cm-table-wrap { overflow-x: auto; padding: 10px 0; }
     .cm-table { border-collapse: collapse; font-size: .95em; min-width: 50%; }
     .cm-table th, .cm-table td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; vertical-align: top; }
     .cm-table th { background: var(--code-bg); font-weight: 700; }
@@ -627,6 +623,7 @@
     <div id="top-right">
       <span id="doc-count">0 linhas · 0 caracteres</span>
       <button id="copy" type="button">Copiar markdown</button>
+      <button id="share" type="button" aria-label="Compartilhar" title="Compartilhar"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5 7.2 14.2 6 8.6 1.5 7.3Z"/><path d="M6 8.6 14.5 1.5"/></svg></button>
       <button id="tasks-toggle" type="button" aria-label="Tarefas" aria-controls="tasks" aria-expanded="false" title="Tarefas"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="3" height="3" rx=".5"/><path d="M8 4.5h6M8 11.5h6"/><rect x="2" y="10" width="3" height="3" rx=".5"/><path d="M3 4.5l.7.7 1.3-1.5M3 11.5l.7.7 1.3-1.5"/></svg></button>
     </div>
   </header>
@@ -650,6 +647,21 @@
       <button id="not-found-cancel" type="button">Cancelar</button>
     </div>
   </dialog>
+  <dialog id="invalid-share-dialog" aria-labelledby="invalid-share-title">
+    <h2 id="invalid-share-title">Link inválido ou truncado</h2>
+    <p>Não foi possível abrir o documento compartilhado.</p>
+    <div class="invalid-share-actions">
+      <button id="invalid-share-close" type="button">Fechar</button>
+    </div>
+  </dialog>
+  <dialog id="share-limit-dialog" aria-labelledby="share-limit-title">
+    <h2 id="share-limit-title">Documento grande demais para link</h2>
+    <p>O link passaria de 32.000 caracteres e pode não abrir em navegadores ou apps de mensagem. Baixe o arquivo .md para compartilhar.</p>
+    <div class="share-limit-actions">
+      <button id="share-limit-download" type="button">Baixar .md</button>
+      <button id="share-limit-cancel" type="button">Cancelar</button>
+    </div>
+  </dialog>
   <div id="editor"></div>
   <script type="module">
     import { EditorView, keymap, WidgetType, Decoration } from "https://esm.sh/@codemirror/view@6.44.3";
@@ -657,9 +669,16 @@
     import { ensureSyntaxTree, syntaxTree } from "https://esm.sh/@codemirror/language@6.13.1";
     import { history, defaultKeymap, historyKeymap } from "https://esm.sh/@codemirror/commands@6.11.2";
     import { markdown, markdownLanguage } from "https://esm.sh/@codemirror/lang-markdown@6.5.3";
+    import LZString from "https://esm.sh/lz-string@1.5.0";
 
     const setEditorFocused = StateEffect.define();
     const refreshPreview = StateEffect.define();
+    const freezePreviewRefresh = StateEffect.define();
+    let pointerDown = false;
+    window.addEventListener("pointerdown", () => { pointerDown = true; }, true);
+    window.addEventListener("pointerup", () => { pointerDown = false; }, true);
+    window.addEventListener("pointercancel", () => { pointerDown = false; }, true);
+    window.addEventListener("blur", () => { pointerDown = false; });
     const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.esm.min.mjs";
     let mermaidPromise = null;
     let lastMermaidTheme = null;
@@ -675,7 +694,14 @@
     }
 
     function appRouteUrl(route) {
-      return new URL(route, document.baseURI).href;
+      return new URL("#/" + route, document.baseURI).href;
+    }
+
+    function setHistoryUrl(url, history = "push") {
+      if (url !== location.href) {
+        window.history[history === "replace" ? "replaceState" : "pushState"](null, "", url);
+      }
+      handledHref = location.href;
     }
 
     function isLocalRoute(route) {
@@ -788,10 +814,7 @@
       if (!route) return null;
       await persistHandle(route, handle);
       if (location.protocol === "http:" || location.protocol === "https:") {
-        const url = appRouteUrl(route);
-        if (url !== location.href) {
-          window.history[history === "replace" ? "replaceState" : "pushState"](null, "", url);
-        }
+        setHistoryUrl(appRouteUrl(route), history);
       }
       currentRoute = route;
       return route;
@@ -837,6 +860,46 @@
       return localRouteForName(name);
     }
 
+    function routeFromHash(hash = location.hash) {
+      if (typeof hash !== "string" || !hash.startsWith("#/")) return null;
+      const value = hash.slice(2);
+      const route = routeFromRelativePath(value);
+      if (route) return route;
+      if (value.startsWith("shared/")) return value;
+      return null;
+    }
+
+    function textChecksum(text) {
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+      }
+      return (hash >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function sharedRouteForText(text) {
+      return "shared/" + textChecksum(text) + "-" + LZString.compressToEncodedURIComponent(text);
+    }
+
+    function isSharedRoute(route) {
+      return typeof route === "string" && route.startsWith("shared/");
+    }
+
+    function decodeSharedRoute(route) {
+      if (typeof route !== "string") return null;
+      const match = /^shared\/([0-9a-f]{8})-([A-Za-z0-9+$-]*)$/.exec(route);
+      if (!match) return null;
+      let text;
+      try {
+        text = LZString.decompressFromEncodedURIComponent(match[2]);
+      } catch {
+        return null;
+      }
+      if (typeof text !== "string" || textChecksum(text) !== match[1]) return null;
+      return text;
+    }
+
     function routeFromPathname(pathname) {
       const basePath = new URL("./", document.baseURI).pathname;
       if (typeof pathname !== "string" || !pathname.startsWith(basePath)) return null;
@@ -845,15 +908,22 @@
 
     function readStartupRoute() {
       if (location.protocol !== "http:" && location.protocol !== "https:") return null;
+      const hashRoute = routeFromHash();
+      if (hashRoute) return hashRoute;
       const file = new URLSearchParams(location.search).get("file");
       if (file !== null) {
         const route = routeFromRelativePath(file);
         if (route) {
-          window.history.replaceState(null, "", appRouteUrl(route));
+          setHistoryUrl(appRouteUrl(route), "replace");
           return route;
         }
       }
-      return routeFromPathname(location.pathname);
+      const route = routeFromPathname(location.pathname);
+      if (route) {
+        setHistoryUrl(appRouteUrl(route), "replace");
+        return route;
+      }
+      return null;
     }
 
     const editorFocused = StateField.define({
@@ -943,10 +1013,16 @@
         return false;
       }
 
-      toDOM() {
+      toDOM(view) {
         const typeLower = this.typeUpper.toLowerCase();
         const title = document.createElement("span");
         title.className = `cm-alert-title cm-alert-title-${typeLower}`;
+        title.addEventListener("click", () => {
+          const pos = view.posAtDOM(title);
+          if (pos == null) return;
+          view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+          view.focus();
+        });
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "cm-alert-icon");
         svg.setAttribute("width", "16");
@@ -1140,10 +1216,13 @@
       }
 
       toDOM(view) {
+        const wrap = document.createElement("div");
+        wrap.className = "cm-block-wrap";
         if (!this.isMermaid) {
           const pre = buildCodeBlock(this.info, this.code);
-          pre.addEventListener("click", () => revealBlockSource(view, pre));
-          return pre;
+          pre.addEventListener("click", () => revealBlockSource(view, wrap));
+          wrap.appendChild(pre);
+          return wrap;
         }
         const root = document.createElement("div");
         root.className = "cm-mermaid-block";
@@ -1151,9 +1230,10 @@
         loading.className = "cm-mermaid-loading";
         loading.textContent = "Mermaid…";
         root.appendChild(loading);
-        root.addEventListener("click", () => revealBlockSource(view, root));
+        root.addEventListener("click", () => revealBlockSource(view, wrap));
+        wrap.appendChild(root);
         void renderMermaidInto(root, this.code, this.epoch, this.info);
-        return root;
+        return wrap;
       }
     }
 
@@ -1669,13 +1749,20 @@
 
     const livePreview = StateField.define({
       create: (state) => buildDecorations(state),
-      update: (decorations, tr) =>
-        tr.docChanged ||
-        tr.selection ||
-        tr.effects.some((effect) => effect.is(refreshPreview)) ||
-        tr.startState.field(editorFocused, false) !== tr.state.field(editorFocused, false)
+      update: (decorations, tr) => {
+        const forced = tr.effects.some((effect) => effect.is(refreshPreview));
+        // Keep layout stable while the pointer places the caret; keyboard/edit refreshes it.
+        const frozen =
+          tr.effects.some((effect) => effect.is(freezePreviewRefresh)) ||
+          (tr.selection !== null && tr.isUserEvent("select.pointer"));
+        if (!tr.docChanged && !forced && frozen) return decorations;
+        return tr.docChanged ||
+          tr.selection ||
+          forced ||
+          tr.startState.field(editorFocused, false) !== tr.state.field(editorFocused, false)
           ? buildDecorations(tr.state)
-          : decorations,
+          : decorations;
+      },
       provide: (f) => EditorView.decorations.from(f),
     });
 
@@ -1684,8 +1771,10 @@
     const outlineToggle = document.getElementById("outline-toggle");
     const docCount = document.getElementById("doc-count");
     const copyButtonEl = document.getElementById("copy");
+    const shareButtonEl = document.getElementById("share");
     let docCountWidth = 0;
     let copyWidth = 0;
+    let shareButtonWidth = 28;
     let outlineToggleWidth = 28;
     let tasksToggleWidth = 28;
     const tasksNav = document.getElementById("tasks");
@@ -1759,6 +1848,9 @@
       if (getComputedStyle(tasksToggle).display !== "none") {
         tasksToggleWidth = tasksToggle.getBoundingClientRect().width;
       }
+      if (getComputedStyle(shareButtonEl).display !== "none") {
+        shareButtonWidth = shareButtonEl.getBoundingClientRect().width;
+      }
     }
 
     function measureDocCount() {
@@ -1789,13 +1881,16 @@
       }
       topbar.classList.toggle("only-outline-toggle", onlyOutline);
       topbar.classList.toggle("only-tasks-toggle", onlyTasks);
-      const minWidth = 52 + 160 + 8 + docCountWidth + 8 + copyWidth + 8 + tasksToggleWidth + 16;
+      const shareMinWidth = compact ? 8 + 4 + outlineToggleWidth + shareButtonWidth + 8 + tasksToggleWidth : 0;
+      const showShare = !compact || headerWidth >= shareMinWidth;
+      shareButtonEl.style.display = showShare ? "" : "none";
+      const minWidth = 52 + 160 + 8 + docCountWidth + 8 + copyWidth + 8 + shareButtonWidth + 8 + tasksToggleWidth + 16;
       const showDocCount = !compact && vw >= minWidth && headerWidth >= minWidth;
       docCount.style.display = showDocCount ? "flex" : "none";
       const copyMinWidth = compact
-        ? 8 + outlineToggleWidth + 4 + 28 + copyWidth + 8 + tasksToggleWidth
-        : outlineToggleWidth + 28 + 12 + 12 + copyWidth + 8 + tasksToggleWidth;
-      copyButtonEl.style.display = headerWidth >= copyMinWidth ? "" : "none";
+        ? 8 + 4 + outlineToggleWidth + copyWidth + 8 + shareButtonWidth + 8 + tasksToggleWidth
+        : outlineToggleWidth + 28 + 12 + 12 + copyWidth + 8 + shareButtonWidth + 8 + tasksToggleWidth;
+      copyButtonEl.style.display = showShare && headerWidth >= copyMinWidth ? "" : "none";
     }
 
     function attachResize(handle, side) {
@@ -2145,7 +2240,7 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || unsavedDialog.open || notFoundDialog.open) return;
+      if (event.key !== "Escape" || unsavedDialog.open || notFoundDialog.open || invalidShareDialog.open || shareLimitDialog.open) return;
       const tasksOpen = tasksNav.classList.contains("open");
       const outlineOpen = outlineNav.classList.contains("open");
       if (!tasksOpen && !outlineOpen) return;
@@ -2167,7 +2262,13 @@
       editorFocused,
       EditorView.domEventHandlers({
         focus: (_event, view) => {
-          if (!view.state.field(editorFocused)) view.dispatch({ effects: setEditorFocused.of(true) });
+          if (!view.state.field(editorFocused)) {
+            view.dispatch({
+              effects: pointerDown
+                ? [setEditorFocused.of(true), freezePreviewRefresh.of(null)]
+                : setEditorFocused.of(true),
+            });
+          }
         },
         blur: (_event, view) => {
           if (view.state.field(editorFocused)) view.dispatch({ effects: setEditorFocused.of(false) });
@@ -2219,11 +2320,43 @@
       }, 1500);
     });
 
+    let sharing = false;
+
+    shareButtonEl.addEventListener("click", async () => {
+      if (sharing) return;
+      if (location.protocol !== "http:" && location.protocol !== "https:") {
+        showWarning("Compartilhar link requer abrir o editor por HTTP(S)");
+        return;
+      }
+      sharing = true;
+      try {
+        const url = appRouteUrl(sharedRouteForText(view.state.doc.toString()));
+        if (url.length > SHARE_MAX_URL_LENGTH) {
+          if (!shareLimitDialog.open) shareLimitDialog.showModal();
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          showWarning("Não foi possível copiar o link");
+          return;
+        }
+        showWarning(url.length > SHARE_WARN_URL_LENGTH ? "Link copiado · pode falhar em alguns apps" : "Link copiado");
+      } finally {
+        sharing = false;
+      }
+    });
+
     const statusEl = document.getElementById("status");
     const unsavedDialog = document.getElementById("unsaved-dialog");
     const notFoundDialog = document.getElementById("not-found-dialog");
+    const invalidShareDialog = document.getElementById("invalid-share-dialog");
+    const shareLimitDialog = document.getElementById("share-limit-dialog");
+    const SHARE_WARN_URL_LENGTH = 2000;
+    const SHARE_MAX_URL_LENGTH = 32000;
     let missingRoute = null;
     let navigationToken = 0;
+    let handledHref = location.href;
     let fileHandle = null;
     let fileName = "";
     let readOnly = false;
@@ -2444,6 +2577,7 @@
     }
 
     function resetToEmptyDocument() {
+      closeShareLimit();
       cancelSaveTimer();
       saveDirty = false;
       lastWriteFailed = false;
@@ -2464,14 +2598,8 @@
       statusEl.textContent = "";
     }
 
-    function applyRouteDocument(handle, route, text) {
-      cancelSaveTimer();
-      saveDirty = false;
-      lastWriteFailed = false;
-      fileHandle = handle;
-      fileName = handle.name;
-      readOnly = false;
-      currentRoute = route;
+    function loadEditorDocument(text) {
+      closeShareLimit();
       const doc = text.replace(/\r\n?/g, "\n");
       openingFile = true;
       try {
@@ -2484,7 +2612,57 @@
       updateDocCount();
       lastSavedText = doc;
       view.focus();
+      return doc;
+    }
+
+    function applyRouteDocument(handle, route, text) {
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
+      fileHandle = handle;
+      fileName = handle.name;
+      readOnly = false;
+      currentRoute = route;
+      loadEditorDocument(text);
       showFileStatus("Salvo");
+    }
+
+    function applySharedDocument(route, text) {
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
+      fileHandle = null;
+      fileName = "";
+      readOnly = true;
+      currentRoute = route;
+      loadEditorDocument(text);
+      currentFileStatus = "Link compartilhado";
+      showStatus("Link compartilhado");
+    }
+
+    function openInvalidShare() {
+      if (!invalidShareDialog.open) invalidShareDialog.showModal();
+    }
+
+    function closeInvalidShare() {
+      if (invalidShareDialog.open) invalidShareDialog.close();
+    }
+
+    function closeShareLimit() {
+      if (shareLimitDialog.open) shareLimitDialog.close();
+    }
+
+    function openSharedRoute(route) {
+      const text = decodeSharedRoute(route);
+      if (text === null) {
+        resetToEmptyDocument();
+        openInvalidShare();
+        return false;
+      }
+      closeNotFound();
+      closeInvalidShare();
+      applySharedDocument(route, text);
+      return true;
     }
 
     function closeNotFound() {
@@ -2520,8 +2698,17 @@
       missingRoute = null;
     });
     document.getElementById("not-found-cancel").addEventListener("click", closeNotFound);
+    document.getElementById("invalid-share-close").addEventListener("click", closeInvalidShare);
+    document.getElementById("share-limit-cancel").addEventListener("click", () => {
+      if (shareLimitDialog.open) shareLimitDialog.close();
+    });
+    document.getElementById("share-limit-download").addEventListener("click", () => {
+      if (shareLimitDialog.open) shareLimitDialog.close();
+      downloadCurrent(fileName || "markdown.md");
+      showWarning("Download iniciado");
+    });
     document.getElementById("not-found-locate").addEventListener("click", async () => {
-      const route = missingRoute ?? routeFromPathname(location.pathname);
+      const route = missingRoute ?? routeFromHash();
       if (!route) {
         closeNotFound();
         return;
@@ -2564,12 +2751,12 @@
     function restoreRouteUrl() {
       if (!currentRoute) return;
       if (location.protocol !== "http:" && location.protocol !== "https:") return;
-      window.history.pushState(null, "", appRouteUrl(currentRoute));
+      setHistoryUrl(appRouteUrl(currentRoute));
     }
 
     async function handlePopState(token) {
-      const route = routeFromPathname(location.pathname);
-      if (route && route === currentRoute && fileHandle) return;
+      const route = routeFromHash();
+      if (route && route === currentRoute) return;
       if (fileHandle && !readOnly) {
         const ok = await flushSave();
         if (token !== navigationToken) return;
@@ -2578,19 +2765,32 @@
           return;
         }
       }
+      closeShareLimit();
       if (!route) {
         resetToEmptyDocument();
         closeNotFound();
+        closeInvalidShare();
         return;
       }
+      if (isSharedRoute(route)) {
+        closeNotFound();
+        closeInvalidShare();
+        openSharedRoute(route);
+        return;
+      }
+      closeInvalidShare();
       closeNotFound();
       await openRoute(route, token);
     }
 
-    window.addEventListener("popstate", () => {
+    function onLocationChange() {
+      if (location.href === handledHref) return;
+      handledHref = location.href;
       const token = ++navigationToken;
       void handlePopState(token);
-    });
+    }
+    window.addEventListener("popstate", onLocationChange);
+    window.addEventListener("hashchange", onLocationChange);
 
     async function openDroppedFile(items, files, fsa) {
       let handle = null;
@@ -2711,7 +2911,8 @@
     );
 
     const startupRoute = readStartupRoute();
-    if (startupRoute) void openRoute(startupRoute);
+    if (isSharedRoute(startupRoute)) openSharedRoute(startupRoute);
+    else if (startupRoute) void openRoute(startupRoute);
   </script>
 </body>
 </html>

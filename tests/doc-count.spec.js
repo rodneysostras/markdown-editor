@@ -48,7 +48,7 @@ test("1. contador começa vazio e fica ao lado do botão copiar com estilo do st
   expect(styles.fontFamily).toBe(styles.statusFontFamily);
   expect(styles.color).toBe(styles.statusColor);
   expect(styles.parentId).toBe("top-right");
-  expect(styles.children).toEqual(["doc-count", "copy", "tasks-toggle"]);
+  expect(styles.children).toEqual(["doc-count", "copy", "share", "tasks-toggle"]);
 
   const countBox = await count.boundingBox();
   const copyBox = await copyButton(page).boundingBox();
