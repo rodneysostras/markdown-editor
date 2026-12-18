@@ -118,7 +118,6 @@ function createDecorationContext(state) {
   const alerts = findAlerts(state);
   const ranges = [];
   const ctx = {
-    state,
     doc,
     hiddenBlocks,
     ranges,

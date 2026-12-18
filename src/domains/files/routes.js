@@ -1,22 +1,20 @@
 import LZString from "lz-string";
-
-let handledHref = location.href;
-let currentRoute = null;
+import { state } from "../../app/state.js";
 
 export function getHandledHref() {
-  return handledHref;
+  return state.handledHref;
 }
 
 export function setHandledHref(href) {
-  handledHref = href;
+  state.handledHref = href;
 }
 
 export function getCurrentRoute() {
-  return currentRoute;
+  return state.currentRoute;
 }
 
 export function setCurrentRoute(route) {
-  currentRoute = route;
+  state.currentRoute = route;
 }
 
 export function localRouteForName(name) {
@@ -38,7 +36,7 @@ export function setHistoryUrl(url, history = "push") {
       url,
     );
   }
-  handledHref = location.href;
+  state.handledHref = location.href;
 }
 
 export function isLocalRoute(route) {

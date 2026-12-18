@@ -1,11 +1,13 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { state } from "../../app/state.js";
+import { isDialogOpen } from "../files/dialog-controls.js";
 import {
   applyLayout,
   attachResize,
   focusHeaderToggle,
 } from "../layout/layout.js";
+import { setTasksOpen } from "../tasks/tasks.js";
 
 const outlineNav = document.getElementById("outline");
 const outlineToggle = document.getElementById("outline-toggle");
@@ -21,8 +23,6 @@ const OUTLINE_SKIP = new Set([
   "URL",
   "TaskMarker",
 ]);
-let setTasksOpen = () => {};
-let isDialogOpen = () => false;
 
 export function headingLabel(node, doc) {
   let text = "";
@@ -130,12 +130,7 @@ function handleEscape(event) {
   }
 }
 
-export function initOutline({
-  setTasksOpen: setTasks,
-  isDialogOpen: dialogOpen,
-}) {
-  setTasksOpen = setTasks;
-  isDialogOpen = dialogOpen;
+export function initOutline() {
   attachResize(outlineResize, "outline");
   outlineToggle.addEventListener("click", () => {
     setOutlineOpen(!outlineNav.classList.contains("open"));

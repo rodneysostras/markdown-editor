@@ -1,5 +1,6 @@
 import { state } from "../../app/state.js";
 import { appRouteUrl, sharedRouteForText } from "../files/routes.js";
+import { showWarning } from "../files/status.js";
 
 const copyButtonEl = document.getElementById("copy");
 const shareButtonEl = document.getElementById("share");
@@ -48,7 +49,7 @@ async function copyDocument() {
   }, 1500);
 }
 
-async function shareDocument(showWarning) {
+async function shareDocument() {
   if (sharing) return;
   clearShareFeedback();
   if (location.protocol !== "http:" && location.protocol !== "https:") {
@@ -81,7 +82,7 @@ async function shareDocument(showWarning) {
   }
 }
 
-export function initTopbar({ showWarning }) {
+export function initTopbar() {
   copyButtonEl.addEventListener("click", copyDocument);
-  shareButtonEl.addEventListener("click", () => shareDocument(showWarning));
+  shareButtonEl.addEventListener("click", shareDocument);
 }
