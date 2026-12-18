@@ -2325,8 +2325,8 @@
           renderTasks();
           updateDocCount();
           if (!openingFile) {
-            if (isSharedRoute(currentRoute)) showSharedStatus();
-            else if (fileHandle) scheduleSave();
+            if (fileHandle) scheduleSave();
+            else if (isSharedRoute(currentRoute)) showSharedStatus();
           }
         }
       }),
