@@ -114,11 +114,18 @@
       padding: 0 16px 0 12px;
       background: var(--bg);
       box-sizing: border-box;
+      overflow: hidden;
       transition: margin-left 0.18s ease, margin-right 0.18s ease;
     }
 
-    body[data-layout="push"].outline-open header#topbar { margin-left: var(--outline-w, 260px); }
-    body[data-layout="push"].tasks-open header#topbar { margin-right: var(--tasks-w, 260px); }
+    body.outline-open header#topbar { margin-left: min(var(--outline-w, 260px), 100vw - 48px); }
+    body.tasks-open header#topbar { margin-right: min(var(--tasks-w, 260px), 100vw - 48px); }
+
+    header#topbar.compact { padding: 0 4px; gap: 4px; }
+    header#topbar.compact #topbar-left { gap: 0; }
+    header#topbar.compact #status { display: none; }
+    header#topbar.only-outline-toggle #tasks-toggle { display: none; }
+    header#topbar.only-tasks-toggle #outline-toggle { display: none; }
 
     #topbar-left {
       flex: 1 1 auto;
@@ -161,6 +168,7 @@
       cursor: pointer;
       opacity: 0.8;
       pointer-events: auto;
+      white-space: nowrap;
     }
 
     #copy:hover {
@@ -246,7 +254,7 @@
       width: min(var(--outline-w, 260px), 100vw - 48px);
       z-index: 20;
       box-sizing: border-box;
-      padding: calc(var(--topbar-h) + 12px) 10px 16px;
+      padding: 12px 10px 16px;
       background: var(--bg);
       color: var(--fg);
       border-right: 1px solid var(--border);
@@ -274,7 +282,7 @@
       width: min(var(--tasks-w, 260px), 100vw - 48px);
       z-index: 20;
       box-sizing: border-box;
-      padding: calc(var(--topbar-h) + 12px) 10px 16px;
+      padding: 12px 10px 16px;
       background: var(--bg);
       color: var(--fg);
       border-left: 1px solid var(--border);
@@ -1671,11 +1679,15 @@
       provide: (f) => EditorView.decorations.from(f),
     });
 
+    const topbar = document.getElementById("topbar");
     const outlineNav = document.getElementById("outline");
     const outlineToggle = document.getElementById("outline-toggle");
     const docCount = document.getElementById("doc-count");
     const copyButtonEl = document.getElementById("copy");
     let docCountWidth = 0;
+    let copyWidth = 0;
+    let outlineToggleWidth = 28;
+    let tasksToggleWidth = 28;
     const tasksNav = document.getElementById("tasks");
     const tasksToggle = document.getElementById("tasks-toggle");
     const outlineResize = document.getElementById("outline-resize");
@@ -1734,7 +1746,17 @@
       document.documentElement.style.setProperty("--tasks-w", tasksWidth + "px");
       outlineResize.setAttribute("aria-valuenow", String(outlineWidth));
       tasksResize.setAttribute("aria-valuenow", String(tasksWidth));
-      fitDocCount();
+      fitHeader();
+    }
+
+    function measureHeaderParts() {
+      if (getComputedStyle(copyButtonEl).display !== "none") copyWidth = copyButtonEl.getBoundingClientRect().width;
+      if (getComputedStyle(outlineToggle).display !== "none") {
+        outlineToggleWidth = outlineToggle.getBoundingClientRect().width;
+      }
+      if (getComputedStyle(tasksToggle).display !== "none") {
+        tasksToggleWidth = tasksToggle.getBoundingClientRect().width;
+      }
     }
 
     function measureDocCount() {
@@ -1742,15 +1764,36 @@
       docCountWidth = docCount.getBoundingClientRect().width;
     }
 
-    function fitDocCount() {
-      const minWidth = 52 + 160 + 8 + docCountWidth + 8 + copyButtonEl.offsetWidth + 8 + tasksToggle.offsetWidth + 16;
-      const headerWidth =
-        document.body.dataset.layout === "push"
-          ? window.innerWidth -
-            (outlineNav.classList.contains("open") ? outlineWidth : 0) -
-            (tasksNav.classList.contains("open") ? tasksWidth : 0)
-          : window.innerWidth;
-      docCount.style.display = window.innerWidth < minWidth || headerWidth < minWidth ? "none" : "flex";
+    function fitHeader() {
+      const vw = window.innerWidth;
+      const outlineOpen = outlineNav.classList.contains("open");
+      const tasksOpen = tasksNav.classList.contains("open");
+      const headerWidth = Math.max(
+        0,
+        vw -
+          (outlineOpen ? Math.min(outlineWidth, vw - 48) : 0) -
+          (tasksOpen ? Math.min(tasksWidth, vw - 48) : 0),
+      );
+      const compact = headerWidth < 300;
+      topbar.classList.toggle("compact", compact);
+      let onlyOutline = false;
+      let onlyTasks = false;
+      if (headerWidth === 0) {
+        onlyOutline = true;
+        onlyTasks = true;
+      } else if (compact && headerWidth < 68) {
+        if (outlineOpen && !tasksOpen) onlyOutline = true;
+        else onlyTasks = true;
+      }
+      topbar.classList.toggle("only-outline-toggle", onlyOutline);
+      topbar.classList.toggle("only-tasks-toggle", onlyTasks);
+      const minWidth = 52 + 160 + 8 + docCountWidth + 8 + copyWidth + 8 + tasksToggleWidth + 16;
+      const showDocCount = !compact && vw >= minWidth && headerWidth >= minWidth;
+      docCount.style.display = showDocCount ? "flex" : "none";
+      const copyMinWidth = compact
+        ? 8 + outlineToggleWidth + 4 + 28 + copyWidth + 8 + tasksToggleWidth
+        : outlineToggleWidth + 28 + 12 + 12 + copyWidth + 8 + tasksToggleWidth;
+      copyButtonEl.style.display = headerWidth >= copyMinWidth ? "" : "none";
     }
 
     function attachResize(handle, side) {
@@ -2018,8 +2061,9 @@
       const lineCount = text.length === 0 ? 0 : doc.lines;
       const charCount = [...text].length;
       docCount.textContent = `${lineCount} ${lineCount === 1 ? "linha" : "linhas"} · ${charCount} ${charCount === 1 ? "caractere" : "caracteres"}`;
+      measureHeaderParts();
       measureDocCount();
-      fitDocCount();
+      fitHeader();
     }
 
     function setOutlineOpen(open) {

@@ -290,7 +290,9 @@ test("9. status alinhado ao toggle e escondido quando vazio", async ({ page }) =
   const openOutline = await page.locator("#outline").boundingBox();
   expect(Math.abs(openOutline.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(openOutline.y + openOutline.height - 700)).toBeLessThanOrEqual(2);
-  expect((await page.locator("#outline .outline-item").first().boundingBox()).y).toBeGreaterThanOrEqual(48);
+  const firstOutlineItemY = (await page.locator("#outline .outline-item").first().boundingBox()).y;
+  expect(firstOutlineItemY).toBeGreaterThanOrEqual(10);
+  expect(firstOutlineItemY).toBeLessThan(48);
   await toggle.click();
   await page.waitForTimeout(300);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -300,7 +302,7 @@ test("9. status alinhado ao toggle e escondido quando vazio", async ({ page }) =
   await page.waitForTimeout(300);
   await expect(status(page)).toBeVisible();
   expect(await centerDiff()).toBeLessThanOrEqual(1);
-  await expectStatusInHeader(0);
+  await expectStatusInHeader(260);
   await toggle.click();
   await openEditor(page);
   await expect(status(page)).toBeHidden();

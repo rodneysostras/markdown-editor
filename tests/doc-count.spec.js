@@ -142,7 +142,8 @@ test("4. contador acompanha o grupo do topo direito quando tarefas abre e contin
   expect(Math.abs(drawerBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(drawerBox.y + drawerBox.height - 800)).toBeLessThanOrEqual(2);
   const firstTaskItem = await page.locator("#tasks .tasks-item").first().boundingBox();
-  expect(firstTaskItem.y).toBeGreaterThanOrEqual(48);
+  expect(firstTaskItem.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItem.y).toBeLessThan(48);
   const headerBox = await page.locator("#topbar").boundingBox();
   expect(Math.abs(headerBox.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(headerBox.x + headerBox.width - 740)).toBeLessThanOrEqual(2);

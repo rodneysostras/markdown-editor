@@ -679,7 +679,8 @@ test("11. topo direito mantém #copy e #tasks-toggle fora do drawer aberto", asy
   expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
   const firstTaskItem = await nav.locator(".tasks-item").first().boundingBox();
-  expect(firstTaskItem.y).toBeGreaterThanOrEqual(48);
+  expect(firstTaskItem.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItem.y).toBeLessThan(48);
   const editorBox = await page.locator("#editor").boundingBox();
   headerBox = await header.boundingBox();
   expect(Math.abs(headerBox.x - editorBox.x)).toBeLessThanOrEqual(2);
@@ -814,7 +815,8 @@ test("13. layout médio 1000px empurra simetricamente para cada drawer", async (
   expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
   const firstTaskItem = await tasksNav.locator(".tasks-item").first().boundingBox();
-  expect(firstTaskItem.y).toBeGreaterThanOrEqual(48);
+  expect(firstTaskItem.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItem.y).toBeLessThan(48);
   let headerBox = await page.locator("#topbar").boundingBox();
   let toggleBox = await tasksToggle.boundingBox();
   expect(toggleBox.y).toBeGreaterThanOrEqual(0);
@@ -911,16 +913,17 @@ test("14. layout pequeno 760px usa drawers sobrepostos sem deslocar a coluna", a
   expect(Math.abs((await centerX(content)) - 380)).toBeLessThanOrEqual(2);
   let headerBox = await page.locator("#topbar").boundingBox();
   expect(Math.abs(headerBox.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(headerBox.x + headerBox.width - 760)).toBeLessThanOrEqual(2);
+  expect(Math.abs(headerBox.x + headerBox.width - 500)).toBeLessThanOrEqual(2);
   let toggleBox = await tasksToggle.boundingBox();
   expect(toggleBox.y).toBeGreaterThanOrEqual(0);
   expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(48);
-  expect(toggleBox.x).toBeGreaterThanOrEqual(0);
-  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(toggleBox.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
   const openNavBox = await tasksNav.boundingBox();
   expect(Math.abs(openNavBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(openNavBox.y + openNavBox.height - 900)).toBeLessThanOrEqual(2);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(48);
+  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
+  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeLessThan(48);
   expect(await noHorizontalScroll(page)).toBe(true);
 
   await tasksToggle.click();
@@ -940,21 +943,28 @@ test("14. layout pequeno 760px usa drawers sobrepostos sem deslocar a coluna", a
     expect(Math.abs(box.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(box.y + box.height - 900)).toBeLessThanOrEqual(2);
   }
-  expect((await outlineNav.locator(".outline-item").first().boundingBox()).y).toBeGreaterThanOrEqual(48);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(48);
+  expect((await outlineNav.locator(".outline-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
+  expect((await outlineNav.locator(".outline-item").first().boundingBox()).y).toBeLessThan(48);
+  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
+  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeLessThan(48);
   expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
   contentBox = await content.boundingBox();
   expect(Math.abs(contentBox.width - 760)).toBeLessThanOrEqual(2);
   expect(Math.abs((await centerX(content)) - 380)).toBeLessThanOrEqual(2);
+  headerBox = await page.locator("#topbar").boundingBox();
+  expect(Math.abs(headerBox.x - 260)).toBeLessThanOrEqual(2);
+  expect(Math.abs(headerBox.x + headerBox.width - 500)).toBeLessThanOrEqual(2);
+  await expect(page.locator("#topbar")).toHaveClass(/compact/);
   const outlineToggleBox = await outlineToggle.boundingBox();
-  expect(Math.abs(outlineToggleBox.x - 12)).toBeLessThanOrEqual(2);
+  expect(outlineToggleBox.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+  expect(outlineToggleBox.x + outlineToggleBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
   expect(outlineToggleBox.y).toBeGreaterThanOrEqual(0);
   expect(outlineToggleBox.y + outlineToggleBox.height).toBeLessThanOrEqual(49);
   toggleBox = await tasksToggle.boundingBox();
   expect(toggleBox.y).toBeGreaterThanOrEqual(0);
   expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(48);
-  expect(toggleBox.x).toBeGreaterThanOrEqual(0);
-  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(760);
+  expect(toggleBox.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+  expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
   expect(await noHorizontalScroll(page)).toBe(true);
 
   await tasksToggle.click();
@@ -1153,7 +1163,8 @@ test("18. copiar com tarefas aberto em 1000px permanece clicável e copia o doc 
   const navBox = await tasksNav.boundingBox();
   expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(48);
+  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
+  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeLessThan(48);
   const editorBox = await page.locator("#editor").boundingBox();
   const headerBox = await page.locator("#topbar").boundingBox();
   expect(Math.abs(headerBox.x - editorBox.x)).toBeLessThanOrEqual(2);
