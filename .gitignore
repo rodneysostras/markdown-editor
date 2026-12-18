@@ -3,3 +3,5 @@ dist/
 test-results/
 .superpowers/
 playwright-report/
+!build/
+!build/include-html.js
