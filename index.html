@@ -436,7 +436,8 @@
     }
 
     #unsaved-dialog,
-    #not-found-dialog {
+    #not-found-dialog,
+    #invalid-share-dialog {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       color: var(--fg);
       background: var(--bg);
@@ -448,32 +449,37 @@
     }
 
     #unsaved-dialog::backdrop,
-    #not-found-dialog::backdrop {
+    #not-found-dialog::backdrop,
+    #invalid-share-dialog::backdrop {
       background: rgba(0, 0, 0, 0.25);
     }
 
     #unsaved-dialog h2,
-    #not-found-dialog h2 {
+    #not-found-dialog h2,
+    #invalid-share-dialog h2 {
       margin: 0 0 8px;
       font-size: 16px;
     }
 
     #unsaved-dialog p,
-    #not-found-dialog p {
+    #not-found-dialog p,
+    #invalid-share-dialog p {
       margin: 0 0 16px;
       font-size: 13px;
       color: var(--muted);
     }
 
     #unsaved-dialog .unsaved-actions,
-    #not-found-dialog .not-found-actions {
+    #not-found-dialog .not-found-actions,
+    #invalid-share-dialog .invalid-share-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
     }
 
     #unsaved-dialog button,
-    #not-found-dialog button {
+    #not-found-dialog button,
+    #invalid-share-dialog button {
       font-family: inherit;
       font-size: 13px;
       padding: 4px 12px;
@@ -650,6 +656,13 @@
       <button id="not-found-cancel" type="button">Cancelar</button>
     </div>
   </dialog>
+  <dialog id="invalid-share-dialog" aria-labelledby="invalid-share-title">
+    <h2 id="invalid-share-title">Link inválido ou truncado</h2>
+    <p>Não foi possível abrir o documento compartilhado.</p>
+    <div class="invalid-share-actions">
+      <button id="invalid-share-close" type="button">Fechar</button>
+    </div>
+  </dialog>
   <div id="editor"></div>
   <script type="module">
     import { EditorView, keymap, WidgetType, Decoration } from "https://esm.sh/@codemirror/view@6.44.3";
@@ -657,6 +670,7 @@
     import { ensureSyntaxTree, syntaxTree } from "https://esm.sh/@codemirror/language@6.13.1";
     import { history, defaultKeymap, historyKeymap } from "https://esm.sh/@codemirror/commands@6.11.2";
     import { markdown, markdownLanguage } from "https://esm.sh/@codemirror/lang-markdown@6.5.3";
+    import LZString from "https://esm.sh/lz-string@1.5.0";
 
     const setEditorFocused = StateEffect.define();
     const refreshPreview = StateEffect.define();
@@ -848,6 +862,37 @@
       if (route) return route;
       if (value.startsWith("shared/")) return value;
       return null;
+    }
+
+    function textChecksum(text) {
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+      }
+      return (hash >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function sharedRouteForText(text) {
+      return "shared/" + textChecksum(text) + "-" + LZString.compressToEncodedURIComponent(text);
+    }
+
+    function isSharedRoute(route) {
+      return typeof route === "string" && route.startsWith("shared/");
+    }
+
+    function decodeSharedRoute(route) {
+      if (typeof route !== "string") return null;
+      const match = /^shared\/([0-9a-f]{8})-([A-Za-z0-9+$-]*)$/.exec(route);
+      if (!match) return null;
+      let text;
+      try {
+        text = LZString.decompressFromEncodedURIComponent(match[2]);
+      } catch {
+        return null;
+      }
+      if (typeof text !== "string" || textChecksum(text) !== match[1]) return null;
+      return text;
     }
 
     function routeFromPathname(pathname) {
@@ -2165,7 +2210,7 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || unsavedDialog.open || notFoundDialog.open) return;
+      if (event.key !== "Escape" || unsavedDialog.open || notFoundDialog.open || invalidShareDialog.open) return;
       const tasksOpen = tasksNav.classList.contains("open");
       const outlineOpen = outlineNav.classList.contains("open");
       if (!tasksOpen && !outlineOpen) return;
@@ -2242,6 +2287,7 @@
     const statusEl = document.getElementById("status");
     const unsavedDialog = document.getElementById("unsaved-dialog");
     const notFoundDialog = document.getElementById("not-found-dialog");
+    const invalidShareDialog = document.getElementById("invalid-share-dialog");
     let missingRoute = null;
     let navigationToken = 0;
     let handledHref = location.href;
@@ -2485,14 +2531,7 @@
       statusEl.textContent = "";
     }
 
-    function applyRouteDocument(handle, route, text) {
-      cancelSaveTimer();
-      saveDirty = false;
-      lastWriteFailed = false;
-      fileHandle = handle;
-      fileName = handle.name;
-      readOnly = false;
-      currentRoute = route;
+    function loadEditorDocument(text) {
       const doc = text.replace(/\r\n?/g, "\n");
       openingFile = true;
       try {
@@ -2505,7 +2544,53 @@
       updateDocCount();
       lastSavedText = doc;
       view.focus();
+      return doc;
+    }
+
+    function applyRouteDocument(handle, route, text) {
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
+      fileHandle = handle;
+      fileName = handle.name;
+      readOnly = false;
+      currentRoute = route;
+      loadEditorDocument(text);
       showFileStatus("Salvo");
+    }
+
+    function applySharedDocument(route, text) {
+      cancelSaveTimer();
+      saveDirty = false;
+      lastWriteFailed = false;
+      fileHandle = null;
+      fileName = "";
+      readOnly = true;
+      currentRoute = route;
+      loadEditorDocument(text);
+      currentFileStatus = "Link compartilhado";
+      showStatus("Link compartilhado");
+    }
+
+    function openInvalidShare() {
+      if (!invalidShareDialog.open) invalidShareDialog.showModal();
+    }
+
+    function closeInvalidShare() {
+      if (invalidShareDialog.open) invalidShareDialog.close();
+    }
+
+    function openSharedRoute(route) {
+      const text = decodeSharedRoute(route);
+      if (text === null) {
+        resetToEmptyDocument();
+        openInvalidShare();
+        return false;
+      }
+      closeNotFound();
+      closeInvalidShare();
+      applySharedDocument(route, text);
+      return true;
     }
 
     function closeNotFound() {
@@ -2541,6 +2626,7 @@
       missingRoute = null;
     });
     document.getElementById("not-found-cancel").addEventListener("click", closeNotFound);
+    document.getElementById("invalid-share-close").addEventListener("click", closeInvalidShare);
     document.getElementById("not-found-locate").addEventListener("click", async () => {
       const route = missingRoute ?? routeFromHash();
       if (!route) {
@@ -2602,8 +2688,16 @@
       if (!route) {
         resetToEmptyDocument();
         closeNotFound();
+        closeInvalidShare();
         return;
       }
+      if (isSharedRoute(route)) {
+        closeNotFound();
+        closeInvalidShare();
+        openSharedRoute(route);
+        return;
+      }
+      closeInvalidShare();
       closeNotFound();
       await openRoute(route, token);
     }
@@ -2736,7 +2830,8 @@
     );
 
     const startupRoute = readStartupRoute();
-    if (startupRoute) void openRoute(startupRoute);
+    if (isSharedRoute(startupRoute)) openSharedRoute(startupRoute);
+    else if (startupRoute) void openRoute(startupRoute);
   </script>
 </body>
 </html>
