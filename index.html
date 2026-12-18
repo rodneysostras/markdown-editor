@@ -673,6 +673,12 @@
 
     const setEditorFocused = StateEffect.define();
     const refreshPreview = StateEffect.define();
+    const freezePreviewRefresh = StateEffect.define();
+    let pointerDown = false;
+    window.addEventListener("pointerdown", () => { pointerDown = true; }, true);
+    window.addEventListener("pointerup", () => { pointerDown = false; }, true);
+    window.addEventListener("pointercancel", () => { pointerDown = false; }, true);
+    window.addEventListener("blur", () => { pointerDown = false; });
     const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.esm.min.mjs";
     let mermaidPromise = null;
     let lastMermaidTheme = null;
@@ -1007,10 +1013,16 @@
         return false;
       }
 
-      toDOM() {
+      toDOM(view) {
         const typeLower = this.typeUpper.toLowerCase();
         const title = document.createElement("span");
         title.className = `cm-alert-title cm-alert-title-${typeLower}`;
+        title.addEventListener("click", () => {
+          const pos = view.posAtDOM(title);
+          if (pos == null) return;
+          view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+          view.focus();
+        });
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "cm-alert-icon");
         svg.setAttribute("width", "16");
@@ -1737,13 +1749,20 @@
 
     const livePreview = StateField.define({
       create: (state) => buildDecorations(state),
-      update: (decorations, tr) =>
-        tr.docChanged ||
-        tr.selection ||
-        tr.effects.some((effect) => effect.is(refreshPreview)) ||
-        tr.startState.field(editorFocused, false) !== tr.state.field(editorFocused, false)
+      update: (decorations, tr) => {
+        const forced = tr.effects.some((effect) => effect.is(refreshPreview));
+        // Keep layout stable while the pointer places the caret; keyboard/edit refreshes it.
+        const frozen =
+          tr.effects.some((effect) => effect.is(freezePreviewRefresh)) ||
+          (tr.selection !== null && tr.isUserEvent("select.pointer"));
+        if (!tr.docChanged && !forced && frozen) return decorations;
+        return tr.docChanged ||
+          tr.selection ||
+          forced ||
+          tr.startState.field(editorFocused, false) !== tr.state.field(editorFocused, false)
           ? buildDecorations(tr.state)
-          : decorations,
+          : decorations;
+      },
       provide: (f) => EditorView.decorations.from(f),
     });
 
@@ -2243,7 +2262,13 @@
       editorFocused,
       EditorView.domEventHandlers({
         focus: (_event, view) => {
-          if (!view.state.field(editorFocused)) view.dispatch({ effects: setEditorFocused.of(true) });
+          if (!view.state.field(editorFocused)) {
+            view.dispatch({
+              effects: pointerDown
+                ? [setEditorFocused.of(true), freezePreviewRefresh.of(null)]
+                : setEditorFocused.of(true),
+            });
+          }
         },
         blur: (_event, view) => {
           if (view.state.field(editorFocused)) view.dispatch({ effects: setEditorFocused.of(false) });

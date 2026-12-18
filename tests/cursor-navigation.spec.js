@@ -19,6 +19,36 @@ async function selectedLine(page) {
   });
 }
 
+async function selectionInfo(page) {
+  return page.evaluate(async () => {
+    const { EditorView } = await import("https://esm.sh/@codemirror/view@6.44.3");
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor"));
+    const main = view.state.selection.main;
+    const line = view.state.doc.lineAt(main.head);
+    const coords = view.coordsAtPos(main.head);
+    return { line: line.number, col: main.head - line.from, x: coords.left, y: (coords.top + coords.bottom) / 2 };
+  });
+}
+
+async function wordPoint(page, word) {
+  return page.evaluate((word) => {
+    for (const el of document.querySelectorAll(".cm-line")) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const index = node.textContent.indexOf(word);
+        if (index < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        const box = range.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      }
+    }
+    throw new Error("word not found: " + word);
+  }, word);
+}
+
 async function clickLine(page, text) {
   const line = page.locator(".cm-line", { hasText: text }).first();
   const box = await line.boundingBox();
@@ -115,5 +145,82 @@ test("3. clique acerta o título depois de dois diagramas Mermaid recolhidos", a
 
   await clickLine(page, "Alvo mermaid");
   await expect.poll(() => selectedLine(page)).toContain("Alvo mermaid");
+  expect(errors).toEqual([]);
+});
+
+const LINK_DOC = [
+  "Texto antes do link [site](https://example.com) texto depois do link para completar a linha com mais palavras aqui.",
+  "",
+  "Paragrafo primeiro alvo no meio.",
+  "",
+  "- Item segundo alvo no meio.",
+].join("\n");
+
+test("4. clique em link não reflui o parágrafo e mantém o cursor no ponto clicado", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await replaceDoc(page, LINK_DOC);
+  const firstLine = page.locator(".cm-line").first();
+  const initialBox = await firstLine.boundingBox();
+  expect(Math.round(initialBox.height)).toBe(26);
+
+  let point = await wordPoint(page, "site");
+  await page.mouse.click(point.x, point.y);
+  let selection = await selectionInfo(page);
+  expect(selection.line).toBe(1);
+  expect(Math.abs(selection.x - point.x)).toBeLessThanOrEqual(8);
+  expect((await firstLine.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  await expect(firstLine).not.toContainText("https://example.com");
+
+  point = await wordPoint(page, "depois");
+  await page.mouse.click(point.x, point.y);
+  selection = await selectionInfo(page);
+  expect(selection.line).toBe(1);
+  expect(Math.abs(selection.x - point.x)).toBeLessThanOrEqual(8);
+  expect((await firstLine.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  expect(errors).toEqual([]);
+});
+
+test("5. clique após foco por ponteiro acerta parágrafo e item de lista", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await replaceDoc(page, LINK_DOC);
+
+  let point = await wordPoint(page, "site");
+  await page.mouse.click(point.x, point.y);
+  await page.locator("#copy").focus();
+  point = await wordPoint(page, "primeiro");
+  await page.mouse.click(point.x, point.y);
+  let selection = await selectionInfo(page);
+  expect(selection.line).toBe(3);
+  expect(Math.abs(selection.x - point.x)).toBeLessThanOrEqual(8);
+  expect(Math.abs(selection.y - point.y)).toBeLessThanOrEqual(3);
+
+  point = await wordPoint(page, "site");
+  await page.mouse.click(point.x, point.y);
+  await page.locator("#copy").focus();
+  point = await wordPoint(page, "segundo");
+  await page.mouse.click(point.x, point.y);
+  selection = await selectionInfo(page);
+  expect(selection.line).toBe(5);
+  expect(Math.abs(selection.x - point.x)).toBeLessThanOrEqual(8);
+  expect(Math.abs(selection.y - point.y)).toBeLessThanOrEqual(3);
+  expect(errors).toEqual([]);
+});
+
+test("6. teclado volta a atualizar o preview congelado pelo clique", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await replaceDoc(page, LINK_DOC);
+  const firstLine = page.locator(".cm-line").first();
+
+  const point = await wordPoint(page, "site");
+  await page.mouse.click(point.x, point.y);
+  await expect(firstLine).not.toContainText("https://example.com");
+  expect(Math.round((await firstLine.boundingBox()).height)).toBe(26);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(firstLine).toContainText("https://example.com");
+  expect((await firstLine.boundingBox()).height).toBeGreaterThan(40);
   expect(errors).toEqual([]);
 });
