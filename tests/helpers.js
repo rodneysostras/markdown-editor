@@ -88,6 +88,60 @@ export async function installDropStub(page) {
   });
 }
 
+export async function writeOpfsFile(page, dirName, name, content) {
+  await page.evaluate(
+    async ({ dirName, name, content }) => {
+      const root = await navigator.storage.getDirectory();
+      const parent = dirName ? await root.getDirectoryHandle(dirName, { create: true }) : root;
+      const handle = await parent.getFileHandle(name, { create: true });
+      const w = await handle.createWritable();
+      await w.write(content);
+      await w.close();
+    },
+    { dirName, name, content },
+  );
+}
+
+export async function readOpfsFile(page, dirName, name) {
+  return page.evaluate(
+    async ({ dirName, name }) => {
+      const root = await navigator.storage.getDirectory();
+      const parent = dirName ? await root.getDirectoryHandle(dirName) : root;
+      const handle = await parent.getFileHandle(name);
+      const file = await handle.getFile();
+      return file.text();
+    },
+    { dirName, name },
+  );
+}
+
+export async function installOpfsDropStub(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: async function () {
+        const file = this.getAsFile();
+        if (!file) return null;
+        const root = await navigator.storage.getDirectory();
+        const parent = window.__opfsDir
+          ? await root.getDirectoryHandle(window.__opfsDir)
+          : root;
+        return parent.getFileHandle(file.name);
+      },
+    });
+  });
+}
+
+export async function installOpfsPickerStub(page, dirName, name) {
+  await page.evaluate(async ({ dirName, name }) => {
+    window.showOpenFilePicker = async () => {
+      const root = await navigator.storage.getDirectory();
+      const parent = dirName ? await root.getDirectoryHandle(dirName) : root;
+      return [await parent.getFileHandle(name)];
+    };
+  }, { dirName, name });
+}
+
 export async function disableFsa(page) {
   await page.evaluate(() => {
     Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {

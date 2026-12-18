@@ -1,5 +1,6 @@
 const CACHE_PREFIX = "markdown-editor-";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+// Bump when the shell contents change; activate deletes older caches.
+const CACHE_NAME = CACHE_PREFIX + "v2";
 const APP_SHELL = [
   "./",
   "./index.html",

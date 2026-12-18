@@ -12,7 +12,7 @@ const MIME = {
   ".png": "image/png",
 };
 
-export async function startStaticServer() {
+export async function startStaticServer({ serviceWorker = true } = {}) {
   const server = http.createServer(async (req, res) => {
     const send = (status, headers, body) => {
       res.writeHead(status, { "Cache-Control": "no-store", ...headers });
@@ -37,6 +37,18 @@ export async function startStaticServer() {
       }
       let rel = pathname.slice("/app/".length);
       if (rel === "") rel = "index.html";
+      if (!serviceWorker && rel === "sw.js") {
+        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        return;
+      }
+      const sendNotFound = async () => {
+        try {
+          const fallback = await readFile(path.join(ROOT, "404.html"));
+          send(404, { "Content-Type": "text/html; charset=utf-8" }, fallback);
+        } catch {
+          send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        }
+      };
       if (rel.split("/").includes("..")) {
         send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
         return;
@@ -48,14 +60,14 @@ export async function startStaticServer() {
       }
       const type = MIME[path.extname(filePath).toLowerCase()];
       if (!type) {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        await sendNotFound();
         return;
       }
       let body;
       try {
         body = await readFile(filePath);
       } catch {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        await sendNotFound();
         return;
       }
       send(200, { "Content-Type": type, "Content-Length": String(body.length) }, body);
