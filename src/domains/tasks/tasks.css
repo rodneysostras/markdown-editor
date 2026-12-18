@@ -1,0 +1,55 @@
+#tasks {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--tasks-w, 260px), 100vw - 48px);
+  z-index: 20;
+  box-sizing: border-box;
+  padding: 12px 10px 16px;
+  background: var(--bg);
+  color: var(--fg);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.18s ease, visibility 0s linear 0.18s;
+}
+
+#tasks.open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.18s ease, visibility 0s;
+}
+
+.tasks-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tasks-checkbox {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 5px 0 0 6px;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tasks-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tasks-row .tasks-item {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}

@@ -4,6 +4,7 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import LZString from "lz-string";
+import { clamp } from "../shared/util.js";
 import "./app.css";
 import "./pwa.js";
 
@@ -1148,8 +1149,6 @@ const SMALL_MAX = 768;
 const COLUMN_MAX = 820;
 let outlineWidth = 260;
 let tasksWidth = 260;
-
-const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
 function maxWidthFor(side) {
   const vw = window.innerWidth;
