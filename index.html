@@ -1750,7 +1750,9 @@
     }
 
     function measureHeaderParts() {
-      if (getComputedStyle(copyButtonEl).display !== "none") copyWidth = copyButtonEl.getBoundingClientRect().width;
+      if (getComputedStyle(copyButtonEl).display !== "none" && copyButtonEl.textContent === "Copiar markdown") {
+        copyWidth = copyButtonEl.getBoundingClientRect().width;
+      }
       if (getComputedStyle(outlineToggle).display !== "none") {
         outlineToggleWidth = outlineToggle.getBoundingClientRect().width;
       }
@@ -1781,7 +1783,7 @@
       if (headerWidth === 0) {
         onlyOutline = true;
         onlyTasks = true;
-      } else if (compact && headerWidth < 68) {
+      } else if (headerWidth < 68) {
         if (outlineOpen && !tasksOpen) onlyOutline = true;
         else onlyTasks = true;
       }
@@ -2066,6 +2068,13 @@
       fitHeader();
     }
 
+    function focusHeaderToggle(preferred) {
+      const fallback = preferred === outlineToggle ? tasksToggle : outlineToggle;
+      const visible = (el) => getComputedStyle(el).display !== "none";
+      if (visible(preferred)) preferred.focus();
+      else if (visible(fallback)) fallback.focus();
+    }
+
     function setOutlineOpen(open) {
       const restoreFocus = !open && outlineNav.contains(document.activeElement);
       outlineNav.classList.toggle("open", open);
@@ -2075,8 +2084,8 @@
       outlineToggle.setAttribute("aria-expanded", String(open));
       outlineResize.hidden = !open;
       outlineResize.tabIndex = open ? 0 : -1;
-      if (restoreFocus) outlineToggle.focus();
       applyLayout();
+      if (restoreFocus) focusHeaderToggle(outlineToggle);
     }
 
     function setTasksOpen(open) {
@@ -2088,8 +2097,8 @@
       tasksToggle.setAttribute("aria-expanded", String(open));
       tasksResize.hidden = !open;
       tasksResize.tabIndex = open ? 0 : -1;
-      if (restoreFocus) tasksToggle.focus();
       applyLayout();
+      if (restoreFocus) focusHeaderToggle(tasksToggle);
     }
 
     tasksToggle.addEventListener("click", () => {

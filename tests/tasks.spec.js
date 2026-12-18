@@ -922,8 +922,9 @@ test("14. layout pequeno 760px usa drawers sobrepostos sem deslocar a coluna", a
   const openNavBox = await tasksNav.boundingBox();
   expect(Math.abs(openNavBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(openNavBox.y + openNavBox.height - 900)).toBeLessThanOrEqual(2);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeLessThan(48);
+  let firstTaskItemBox = await tasksNav.locator(".tasks-item").first().boundingBox();
+  expect(firstTaskItemBox.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItemBox.y).toBeLessThan(48);
   expect(await noHorizontalScroll(page)).toBe(true);
 
   await tasksToggle.click();
@@ -945,8 +946,9 @@ test("14. layout pequeno 760px usa drawers sobrepostos sem deslocar a coluna", a
   }
   expect((await outlineNav.locator(".outline-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
   expect((await outlineNav.locator(".outline-item").first().boundingBox()).y).toBeLessThan(48);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeLessThan(48);
+  firstTaskItemBox = await tasksNav.locator(".tasks-item").first().boundingBox();
+  expect(firstTaskItemBox.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItemBox.y).toBeLessThan(48);
   expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
   contentBox = await content.boundingBox();
   expect(Math.abs(contentBox.width - 760)).toBeLessThanOrEqual(2);
@@ -1163,8 +1165,9 @@ test("18. copiar com tarefas aberto em 1000px permanece clicável e copia o doc 
   const navBox = await tasksNav.boundingBox();
   expect(Math.abs(navBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(navBox.y + navBox.height - 900)).toBeLessThanOrEqual(2);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeGreaterThanOrEqual(10);
-  expect((await tasksNav.locator(".tasks-item").first().boundingBox()).y).toBeLessThan(48);
+  const firstTaskItemBox = await tasksNav.locator(".tasks-item").first().boundingBox();
+  expect(firstTaskItemBox.y).toBeGreaterThanOrEqual(10);
+  expect(firstTaskItemBox.y).toBeLessThan(48);
   const editorBox = await page.locator("#editor").boundingBox();
   const headerBox = await page.locator("#topbar").boundingBox();
   expect(Math.abs(headerBox.x - editorBox.x)).toBeLessThanOrEqual(2);
