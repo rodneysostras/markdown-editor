@@ -1,5 +1,4 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorView, keymap } from "@codemirror/view";
 import { state } from "../../app/state.js";
 import {
@@ -9,6 +8,7 @@ import {
   setEditorFocused,
 } from "./editor-state.js";
 import { livePreview } from "./live-preview.js";
+import { githubMarkdown } from "./markdown-language.js";
 import { bumpMermaidEpoch } from "./mermaid.js";
 
 let pointerDown = false;
@@ -58,11 +58,7 @@ export function initEditor({ onDocChange = () => {} } = {}) {
   editorExtensions = [
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap]),
-    markdown({
-      base: markdownLanguage,
-      addKeymap: false,
-      pasteURLAsLink: false,
-    }),
+    githubMarkdown,
     editorFocused,
     EditorView.domEventHandlers({
       focus: focusHandler,

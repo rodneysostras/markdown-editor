@@ -105,6 +105,22 @@ body[data-layout="push"].tasks-open #editor {
   padding: 0.2em 0.4em;
   font-size: 85%;
 }
+.cm-color-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.cm-color-swatch {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  border: 1px solid var(--md-color-swatch-border);
+  flex: none;
+  display: inline-block;
+}
+.cm-emoji {
+  font-family: inherit;
+}
 .cm-image {
   max-width: 100%;
   height: auto;

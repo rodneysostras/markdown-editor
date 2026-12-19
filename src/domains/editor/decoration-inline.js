@@ -1,4 +1,6 @@
 import { Decoration } from "@codemirror/view";
+import { colorFromCode } from "./color.js";
+import { ColorCodeWidget } from "./github-widgets.js";
 import { ImageWidget } from "./inline-widgets.js";
 
 function decorateHeading(ctx, node, level) {
@@ -42,6 +44,17 @@ function decorateInlineCode(ctx, node) {
     .childrenOf(node)
     .filter((child) => child.name === "CodeMark");
   if (marks.length < 2) return false;
+  const inner = ctx.doc.sliceString(marks[0].to, marks[marks.length - 1].from);
+  const css = colorFromCode(inner);
+  if (css && !ctx.intersectsHidden(node.from, node.to)) {
+    ctx.ranges.push(
+      Decoration.replace({ widget: new ColorCodeWidget(inner, css) }).range(
+        node.from,
+        node.to,
+      ),
+    );
+    return false;
+  }
   for (const m of marks) ctx.hide(m.from, m.to);
   ctx.mark(marks[0].to, marks[marks.length - 1].from, "cm-inline-code");
   return false;

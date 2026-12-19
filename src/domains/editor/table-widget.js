@@ -1,5 +1,5 @@
 import { WidgetType } from "@codemirror/view";
-import { renderInline } from "./markdown.js";
+import { renderInline } from "./inline-render.js";
 
 export class TableWidget extends WidgetType {
   constructor(rows, alignments) {

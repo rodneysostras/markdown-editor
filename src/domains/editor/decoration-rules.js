@@ -1,10 +1,12 @@
 import { Decoration } from "@codemirror/view";
 import { createBlockHandlers } from "./decoration-block.js";
+import { createGithubHandlers } from "./decoration-github.js";
 import { createInlineHandlers } from "./decoration-inline.js";
 
 function createHandlers(ctx) {
   return {
     ...createInlineHandlers(ctx),
+    ...createGithubHandlers(ctx),
     ...createBlockHandlers(ctx),
   };
 }
