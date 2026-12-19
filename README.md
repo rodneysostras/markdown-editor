@@ -19,7 +19,26 @@ Pensado para issue descriptions, documentação e notas no GitHub, onde o que vo
 - **Contador de linhas e caracteres** — atualizado em tempo real.
 - **Tema claro/escuro** — segue a preferência do sistema.
 - **PWA offline** — instalável como app em janela própria e funcional offline depois do primeiro acesso.
-- **Sem build, sem servidor** — um único `index.html` com dependências via CDN; funciona também aberto direto do disco.
+- **Build single-file com PWA** — o build Vite gera um único `dist/index.html` com CSS e JavaScript inline, além do service worker e manifest da PWA; o resultado funciona aberto direto do disco ou publicado em qualquer host estático.
+
+## Desenvolvimento
+
+Requisitos: Node.js 24+ e npm. Os testes E2E usam Microsoft Edge (`channel: "msedge"`); se não estiver instalado, rode `npx playwright install msedge`.
+
+```bash
+npm install
+npm run dev       # servidor de desenvolvimento
+npm run build     # gera dist/ (single-file + PWA)
+npm run preview   # serve dist/ localmente
+npm run test:e2e  # suíte Playwright (exige npm run build antes; usa dist/)
+npm run check     # Biome + build + testes E2E
+```
+
+## Deploy
+
+O workflow `.github/workflows/deploy.yml` roda `npm ci` e `npm run build` em pushes para `master`, depois publica o conteúdo de `dist/` no GitHub Pages usando GitHub Actions. Os testes de qualidade (`npm run check`) são executados localmente, não no CI.
+
+No GitHub, configure **Settings → Pages → Build and deployment → Source** como **GitHub Actions**.
 
 ## Como foi feito
 

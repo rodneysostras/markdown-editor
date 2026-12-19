@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+const ROOT = path.resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -38,7 +38,11 @@ export async function startStaticServer({ serviceWorker = true } = {}) {
       let rel = pathname.slice("/app/".length);
       if (rel === "") rel = "index.html";
       if (!serviceWorker && rel === "sw.js") {
-        send(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found");
+        send(
+          200,
+          { "Content-Type": "text/javascript; charset=utf-8" },
+          "// service worker disabled for tests\n",
+        );
         return;
       }
       const sendNotFound = async () => {
