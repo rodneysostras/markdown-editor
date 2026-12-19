@@ -145,3 +145,40 @@ test("células de tabela aplicam o whitelist de HTML", async ({ page }) => {
   await expect(th.nth(2).locator("script")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("comentário em bloco preserva texto visível na mesma linha", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const doc = "<!-- note --> texto visível";
+  await setDoc(page, doc);
+
+  await expect(page.locator(".cm-comment-hidden")).toHaveCount(0);
+  const text = await line(page, 0).textContent();
+  expect(text).toContain("texto visível");
+  expect(text).not.toContain("note");
+  expect(text).not.toContain("<!--");
+
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe(`${doc}\n\nfim`);
+  await page.keyboard.press("Control+End");
+  expect(await line(page, 0).textContent()).toContain("texto visível");
+  expect(errors).toEqual([]);
+});
+
+test("células de tabela ocultam comentários HTML", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await setDoc(
+    page,
+    ["| a <!-- c --> b | x |", "| --- | --- |", "| ok | ok |"].join("\n"),
+  );
+
+  const table = page.locator("table.cm-table");
+  await expect(table).toHaveCount(1);
+  const cell = table.locator("thead th").nth(0);
+  expect(await cell.textContent()).toBe("a  b");
+  expect(await cell.textContent()).not.toContain("<!--");
+  await expect(cell.locator("b")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

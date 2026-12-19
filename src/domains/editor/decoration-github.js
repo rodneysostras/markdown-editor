@@ -53,16 +53,27 @@ export function decorateComment(ctx, node) {
 export function decorateCommentBlock(ctx, node) {
   if (ctx.intersectsHidden(node.from, node.to)) return false;
   if (ctx.touches(node.from, node.to)) return false;
+  const raw = ctx.doc.sliceString(node.from, node.to);
+  const close = raw.indexOf("-->");
+  const commentTo = close === -1 ? node.to : node.from + close + 3;
   const first = ctx.doc.lineAt(node.from).number;
   const last = ctx.doc.lineAt(Math.max(node.from, node.to - 1)).number;
   for (let n = first; n <= last; n++) {
     const line = ctx.doc.line(n);
     if (ctx.lineHidden(line.from)) continue;
-    ctx.ranges.push(
-      Decoration.line({ class: "cm-comment-hidden" }).range(line.from),
-    );
-    if (line.to > line.from) {
-      ctx.ranges.push(Decoration.replace({}).range(line.from, line.to));
+    const from = Math.max(line.from, node.from);
+    const to = Math.min(line.to, commentTo);
+    const outside =
+      ctx.doc.sliceString(line.from, from) + ctx.doc.sliceString(to, line.to);
+    if (!outside.trim()) {
+      ctx.ranges.push(
+        Decoration.line({ class: "cm-comment-hidden" }).range(line.from),
+      );
+      if (line.to > line.from) {
+        ctx.ranges.push(Decoration.replace({}).range(line.from, line.to));
+      }
+    } else if (to > from) {
+      ctx.ranges.push(Decoration.replace({}).range(from, to));
     }
   }
   return false;

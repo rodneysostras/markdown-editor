@@ -146,6 +146,5 @@ export function createInlineHandlers(ctx) {
     SetextHeading1: () => false,
     SetextHeading2: () => false,
     HTMLBlock: () => false,
-    HTMLTag: () => false,
   };
 }

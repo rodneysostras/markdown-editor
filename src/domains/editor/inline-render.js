@@ -148,6 +148,7 @@ const INLINE_HANDLERS = {
   Image: appendImage,
   Autolink: appendAutolink,
   URL: appendUrl,
+  Comment: () => {},
 };
 
 function walkInline(parent, node, text) {

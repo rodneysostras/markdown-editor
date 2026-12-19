@@ -1,6 +1,8 @@
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-const RGB = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
-const HSL = /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3})%\s*,\s*(\d{1,3})%\s*\)$/;
+const RGB =
+  /^rgb\([ \t]*(\d{1,3})[ \t]*,[ \t]*(\d{1,3})[ \t]*,[ \t]*(\d{1,3})[ \t]*\)$/;
+const HSL =
+  /^hsl\([ \t]*(\d{1,3})[ \t]*,[ \t]*(\d{1,3})%[ \t]*,[ \t]*(\d{1,3})%[ \t]*\)$/;
 
 export function colorFromCode(text) {
   if (HEX.test(text)) return text;
