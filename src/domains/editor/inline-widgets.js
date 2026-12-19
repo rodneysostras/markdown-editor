@@ -71,15 +71,22 @@ export class ImageWidget extends WidgetType {
   }
 }
 
+const BULLET_MARKERS = ["•", "◦", "▪"];
+
 export class BulletWidget extends WidgetType {
+  constructor(depth = 1) {
+    super();
+    this.depth = Math.max(0, Math.min(depth - 1, BULLET_MARKERS.length - 1));
+  }
+
   eq(other) {
-    return other instanceof BulletWidget;
+    return other instanceof BulletWidget && other.depth === this.depth;
   }
 
   toDOM() {
     const span = document.createElement("span");
     span.className = "cm-bullet";
-    span.textContent = "•";
+    span.textContent = BULLET_MARKERS[this.depth];
     return span;
   }
 }

@@ -4,6 +4,26 @@
   color: var(--md-muted);
 }
 
+.cm-line.cm-list-depth-2 {
+  padding-left: 24px;
+}
+.cm-line.cm-list-depth-3 {
+  padding-left: 48px;
+}
+.cm-line.cm-list-depth-4 {
+  padding-left: 72px;
+}
+.cm-line.cm-list-depth-5 {
+  padding-left: 96px;
+}
+.cm-line.cm-list-depth-6 {
+  padding-left: 120px;
+}
+.cm-list-number {
+  color: var(--md-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .cm-task-checkbox {
   appearance: none;
   width: 16px;

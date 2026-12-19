@@ -48,31 +48,58 @@ function decorateQuoteMark(ctx, node) {
   return false;
 }
 
+function listDepth(item) {
+  let depth = 0;
+  for (let n = item; n; n = n.parent) {
+    if (n.name === "BulletList" || n.name === "OrderedList") depth++;
+  }
+  return Math.min(Math.max(depth, 1), 6);
+}
+
+function hideIndentAndTrack(ctx, node, depth) {
+  const line = ctx.doc.lineAt(node.from);
+  ctx.hide(line.from, node.from);
+  ctx.listLines.set(line.from, depth);
+}
+
+function markerEnd(ctx, node) {
+  return ctx.doc.sliceString(node.to, node.to + 1) === " "
+    ? node.to + 1
+    : node.to;
+}
+
+function decorateTaskListMark(ctx, node, item, task) {
+  const marker = ctx
+    .childrenOf(task)
+    .find((child) => child.name === "TaskMarker");
+  if (!marker) return false;
+  if (ctx.touches(node.from, markerEnd(ctx, node))) return false;
+  if (ctx.touches(marker.from, marker.to)) return false;
+  ctx.hide(node.from, markerEnd(ctx, node));
+  hideIndentAndTrack(ctx, node, listDepth(item));
+  return false;
+}
+
 function decorateListMark(ctx, node) {
   if (ctx.intersectsHidden(node.from, node.to)) return false;
   const item = node.parent;
   if (item?.name !== "ListItem") return false;
   const task = ctx.childrenOf(item).find((child) => child.name === "Task");
-  if (task) {
-    const marker = ctx
-      .childrenOf(task)
-      .find((child) => child.name === "TaskMarker");
-    if (!marker) return false;
-    if (ctx.touches(node.from, node.to)) return false;
-    if (ctx.touches(marker.from, marker.to)) return false;
-    const end =
-      ctx.doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
-    ctx.hide(node.from, end);
-    return false;
+  if (task) return decorateTaskListMark(ctx, node, item, task);
+  if (ctx.touches(node.from, markerEnd(ctx, node))) return false;
+  const depth = listDepth(item);
+  if (item.parent?.name === "BulletList") {
+    hideIndentAndTrack(ctx, node, depth);
+    ctx.ranges.push(
+      Decoration.replace({ widget: new BulletWidget(depth) }).range(
+        node.from,
+        node.to,
+      ),
+    );
+  } else if (item.parent?.name === "OrderedList") {
+    hideIndentAndTrack(ctx, node, depth);
+    ctx.mark(node.from, node.to, "cm-list-number");
   }
-  if (item.parent?.name !== "BulletList") return false;
-  if (ctx.touches(node.from, node.to)) return false;
-  ctx.ranges.push(
-    Decoration.replace({ widget: new BulletWidget() }).range(
-      node.from,
-      node.to,
-    ),
-  );
   return false;
 }
 

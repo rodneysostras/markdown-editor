@@ -122,6 +122,7 @@ function createDecorationContext(state) {
     hiddenBlocks,
     ranges,
     quotes: new Map(),
+    listLines: new Map(),
     alertByBlockFrom: new Map(alerts.map((a) => [a.blockFrom, a])),
     alertByHeaderFrom: new Map(alerts.map((a) => [a.firstLineFrom, a])),
     alertMarkers: alerts.map((a) => ({ from: a.markerFrom, to: a.markerTo })),
