@@ -1,4 +1,6 @@
 import { state } from "../../app/state.js";
+import { DOCS_MARKDOWN } from "../docs/guide.js";
+import { setEditorFrozen } from "../editor/editor.js";
 import { updateDocCount } from "../layout/layout.js";
 import { renderOutline } from "../outline/outline.js";
 import { renderTasks } from "../tasks/tasks.js";
@@ -13,9 +15,11 @@ import {
 import { getHandle, readHandleText } from "./handles.js";
 import {
   appRouteUrl,
+  DOCS_ROUTE,
   decodeSharedRoute,
   getCurrentRoute,
   getHandledHref,
+  isDocsRoute,
   isSharedRoute,
   routeFromHash,
   setCurrentRoute,
@@ -46,6 +50,7 @@ export function applyRouteDocument(handle, route, text) {
   state.fileHandle = handle;
   state.fileName = handle.name;
   state.readOnly = false;
+  state.frozen = false;
   setCurrentRoute(route);
   loadEditorDocument(text);
   showFileStatus("Salvo");
@@ -67,9 +72,31 @@ export function applySharedDocument(route, text) {
   state.fileHandle = null;
   state.fileName = "";
   state.readOnly = true;
+  state.frozen = false;
   setCurrentRoute(route);
   loadEditorDocument(text);
   showSharedStatus();
+}
+
+export function applyDocsDocument() {
+  cancelSaveTimer();
+  state.saveDirty = false;
+  state.lastWriteFailed = false;
+  state.fileHandle = null;
+  state.fileName = DOCS_ROUTE;
+  state.readOnly = true;
+  state.frozen = true;
+  setCurrentRoute(DOCS_ROUTE);
+  loadEditorDocument(DOCS_MARKDOWN, { focus: false });
+  setEditorFrozen(state.view, true);
+  showFileStatus("Somente leitura");
+}
+
+export function openDocsRoute() {
+  closeShareLimit();
+  closeNotFound();
+  closeInvalidShare();
+  applyDocsDocument();
 }
 
 export function openSharedRoute(route) {
@@ -123,6 +150,10 @@ export async function handlePopState(token) {
     }
   }
   closeShareLimit();
+  if (isDocsRoute(route)) {
+    openDocsRoute();
+    return;
+  }
   if (!route) {
     resetToEmptyDocument();
     closeNotFound();

@@ -15,6 +15,10 @@ export const editorFocused = StateField.define({
   },
 });
 
+export function previewFocused(state) {
+  return !state.readOnly && (state.field(editorFocused, false) ?? true);
+}
+
 export function getTree(state) {
   return ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
 }

@@ -46,6 +46,7 @@ export function resetToEmptyDocument() {
   state.fileHandle = null;
   state.fileName = "";
   state.readOnly = false;
+  state.frozen = false;
   setCurrentRoute(null);
   state.lastSavedText = "";
   state.view.setState(
@@ -59,7 +60,7 @@ export function resetToEmptyDocument() {
   showStatus("");
 }
 
-export function loadEditorDocument(text) {
+export function loadEditorDocument(text, { focus = true } = {}) {
   closeShareLimit();
   const doc = text.replace(/\r\n?/g, "\n");
   state.openingFile = true;
@@ -74,6 +75,6 @@ export function loadEditorDocument(text) {
   renderTasks();
   updateDocCount();
   state.lastSavedText = doc;
-  state.view.focus();
+  if (focus) state.view.focus();
   return doc;
 }

@@ -1,4 +1,5 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { state } from "../../app/state.js";
 import {
@@ -39,7 +40,24 @@ window.addEventListener("blur", () => {
 
 export let editorExtensions = [];
 
+const frozenCompartment = new Compartment();
+const FROZEN_EXTENSIONS = [
+  EditorState.readOnly.of(true),
+  EditorView.editable.of(false),
+];
+
+export function setEditorFrozen(view, frozen) {
+  view.dispatch({
+    effects: [
+      frozenCompartment.reconfigure(frozen ? FROZEN_EXTENSIONS : []),
+      setEditorFocused.of(false),
+      refreshPreview.of(null),
+    ],
+  });
+}
+
 function focusHandler(_event, view) {
+  if (view.state.readOnly) return;
   if (!view.state.field(editorFocused)) {
     view.dispatch({
       effects: pointerDown
@@ -60,6 +78,7 @@ export function initEditor({ onDocChange = () => {} } = {}) {
     keymap.of([...defaultKeymap, ...historyKeymap]),
     githubMarkdown,
     editorFocused,
+    frozenCompartment.of([]),
     EditorView.domEventHandlers({
       focus: focusHandler,
       blur: blurHandler,

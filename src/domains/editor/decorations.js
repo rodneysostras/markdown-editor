@@ -2,7 +2,7 @@ import { Decoration } from "@codemirror/view";
 import { findAlerts } from "./alerts.js";
 import { CodeBlockWidget } from "./code-widget.js";
 import { decorateQuoteLines, decorateTree } from "./decoration-rules.js";
-import { editorFocused, getTree } from "./editor-state.js";
+import { getTree, previewFocused } from "./editor-state.js";
 import { decorateGithubText } from "./github-text.js";
 import { tableData } from "./markdown.js";
 import { getMermaidEpoch } from "./mermaid.js";
@@ -69,7 +69,7 @@ function hiddenFence(state, doc, node, focused) {
 export function collectHiddenBlocks(state) {
   const doc = state.doc;
   const hidden = [];
-  const focused = state.field(editorFocused, false) ?? true;
+  const focused = previewFocused(state);
   const cursor = getTree(state).cursor();
   const visit = () => {
     const node = cursor.node;
@@ -114,7 +114,7 @@ function buildAlertLines(doc, alerts) {
 
 function createDecorationContext(state) {
   const doc = state.doc;
-  const focused = state.field(editorFocused, false) ?? true;
+  const focused = previewFocused(state);
   const hiddenBlocks = collectHiddenBlocks(state);
   const alerts = findAlerts(state);
   const ranges = [];

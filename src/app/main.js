@@ -3,10 +3,15 @@ import { initDialogs } from "../domains/files/dialogs.js";
 import {
   initDocuments,
   onDocumentChange,
+  openDocsRoute,
   openRoute,
   openSharedRoute,
 } from "../domains/files/documents.js";
-import { isSharedRoute, readStartupRoute } from "../domains/files/routes.js";
+import {
+  isDocsRoute,
+  isSharedRoute,
+  readStartupRoute,
+} from "../domains/files/routes.js";
 import { initStorage } from "../domains/files/storage.js";
 import {
   applyLayout,
@@ -33,5 +38,6 @@ initDialogs();
 initDocuments();
 
 const startupRoute = readStartupRoute();
-if (isSharedRoute(startupRoute)) openSharedRoute(startupRoute);
+if (isDocsRoute(startupRoute)) openDocsRoute();
+else if (isSharedRoute(startupRoute)) openSharedRoute(startupRoute);
 else if (startupRoute) void openRoute(startupRoute);

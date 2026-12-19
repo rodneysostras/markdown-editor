@@ -5,6 +5,7 @@ export const state = {
   fileHandle: null,
   fileName: "",
   readOnly: false,
+  frozen: false,
   openingFile: false,
   dropBusy: false,
   currentFileStatus: "",
