@@ -36,7 +36,7 @@ npm run check     # Biome + build + testes E2E
 
 ## Deploy
 
-O workflow `.github/workflows/ci.yml` roda `npm run check` em pull requests e pushes para `master`. Em push para `master`, depois do gate passar, o conteúdo de `dist/` é publicado no GitHub Pages usando GitHub Actions.
+O workflow `.github/workflows/deploy.yml` roda `npm ci` e `npm run build` em pushes para `master`, depois publica o conteúdo de `dist/` no GitHub Pages usando GitHub Actions. Os testes de qualidade (`npm run check`) são executados localmente, não no CI.
 
 No GitHub, configure **Settings → Pages → Build and deployment → Source** como **GitHub Actions**.
 
