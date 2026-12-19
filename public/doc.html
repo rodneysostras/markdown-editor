@@ -101,6 +101,8 @@
       font-size: 1.75em;
       font-weight: 600;
       line-height: 1.25;
+      border-bottom: 0;
+      padding-bottom: 0;
     }
 
     .subtitle {
@@ -491,7 +493,7 @@
   <header class="site-header">
     <div class="site-header-inner">
       <p class="eyebrow">Guia de sintaxe</p>
-      <p class="site-title">Markdown estilo GitHub</p>
+      <h1 class="site-title">Markdown estilo GitHub</h1>
       <p class="subtitle">Sintaxe suportada pelo editor com exemplos renderizados. O tema base segue o sistema (claro/escuro) via tokens <code>--md-*</code>, sem seletor de tema.</p>
     </div>
   </header>
@@ -574,13 +576,21 @@ H&lt;sub&gt;2&lt;/sub&gt;O e x&lt;sup&gt;2&lt;/sup&gt;
 
         <section id="alertas">
           <h2>Alertas</h2>
-          <p>Use <code>&gt; [!TIPO]</code> no início de uma citação. São cinco tipos: <code>NOTE</code>, <code>TIP</code>, <code>IMPORTANT</code>, <code>WARNING</code> e <code>CAUTION</code>, cada um com cor própria por token.</p>
+          <p>Use <code>&gt; [!TIPO]</code> na primeira linha de uma citação, seguido de ao menos uma linha de texto. Cada alerta é uma citação própria: separe os blocos com uma linha em branco. São cinco tipos: <code>NOTE</code>, <code>TIP</code>, <code>IMPORTANT</code>, <code>WARNING</code> e <code>CAUTION</code>, cada um com cor própria por token.</p>
           <pre><code>&gt; [!NOTE]
-&gt; Texto do alerta.
+&gt; Informação útil que o leitor deve notar.
+
 &gt; [!TIP]
+&gt; Sugestão prática para fazer melhor.
+
 &gt; [!IMPORTANT]
+&gt; Informação essencial para o sucesso.
+
 &gt; [!WARNING]
-&gt; [!CAUTION]</code></pre>
+&gt; Atenção a um risco ou efeito colateral.
+
+&gt; [!CAUTION]
+&gt; Ação potencialmente destrutiva ou irreversível.</code></pre>
           <div class="demo">
             <div class="alert alert-note">
               <span class="alert-title">Nota</span>

@@ -49,6 +49,8 @@ test("doc.html é guia estático offline com seções, exemplos e tema claro/esc
   }
 
   await expect(page).toHaveTitle(/Markdown/i);
+  await expect(page.locator("header h1.site-title")).toHaveCount(1);
+  expect(await page.locator("header h1.site-title").evaluate((el) => getComputedStyle(el).borderBottomStyle)).toBe("none");
   await expect(page.locator("nav.sidebar")).toBeVisible();
   for (const id of sectionIds) {
     await expect(page.locator(`#${id}`)).toBeVisible();
@@ -74,6 +76,12 @@ test("doc.html é guia estático offline com seções, exemplos e tema claro/esc
   await expect(page.locator(".alert-important")).toHaveCount(1);
   await expect(page.locator(".alert-warning")).toHaveCount(1);
   await expect(page.locator(".alert-caution")).toHaveCount(1);
+
+  const alertSyntax = (await page.locator("#alertas pre code").textContent()).trim();
+  expect(alertSyntax.split(/\n\s*\n/)).toHaveLength(5);
+  for (const type of ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]) {
+    expect(alertSyntax).toMatch(new RegExp(`^> \\[!${type}\\]\\n> \\S`, "m"));
+  }
 
   const swatches = page.locator(".swatch");
   expect(await swatches.count()).toBeGreaterThanOrEqual(3);
