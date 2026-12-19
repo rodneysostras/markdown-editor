@@ -17,6 +17,31 @@ async function setDoc(page, doc) {
   await page.keyboard.press("Control+End");
 }
 
+test("menções respeitam limite de 39 caracteres e preservam caminho de time", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const max = "a".repeat(39);
+  const over = "a".repeat(40);
+  await setDoc(page, `@${max} @${over} @org/team`);
+
+  await expect(page.locator(".cm-mention")).toHaveText([`@${max}`, "@org/team"]);
+  expect(await line(page, 0).textContent()).toContain(`@${over}`);
+  expect(errors).toEqual([]);
+});
+
+test("escapes não transformam menções nem notas no editor", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await setDoc(page, "\\@user \\[^1] [^1] @user");
+
+  await expect(page.locator(".cm-mention")).toHaveText(["@user"]);
+  await expect(page.locator(".cm-footnote-ref")).toHaveText(["1"]);
+  const text = await line(page, 0).textContent();
+  expect(text).toContain("\\@user");
+  expect(text).toContain("\\[^1]");
+  expect(errors).toEqual([]);
+});
+
 test("menções e referências de issue renderizam fora de código e emails", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
@@ -126,5 +151,21 @@ test("notas em inline code ficam literais e tabelas renderizam refs, menções e
   await expect(table.locator(".cm-footnote-ref")).toHaveText("1");
   await expect(table.locator(".cm-mention")).toHaveText("@user");
   await expect(table.locator(".cm-issue-ref")).toHaveText("#7");
+  expect(errors).toEqual([]);
+});
+
+test("célula de tabela não transforma menção nem nota escapadas", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await setDoc(page, ["| a |", "| --- |", "| \\@user \\[^1] @ok |"].join("\n"));
+
+  const table = page.locator(".cm-table");
+  await expect(table).toHaveCount(1);
+  await expect(table.locator(".cm-mention")).toHaveText(["@ok"]);
+  await expect(table.locator(".cm-footnote-ref")).toHaveCount(0);
+  const cell = table.locator("tbody td").first();
+  const text = await cell.textContent();
+  expect(text).toContain("\\@user");
+  expect(text).toContain("\\[^1]");
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,11 @@
 import { Decoration } from "@codemirror/view";
+import {
+  FOOTNOTE_DEF,
+  FOOTNOTE_REF_SOURCE,
+  issueBoundariesOk,
+  mentionBoundariesOk,
+  EDITOR_TOKEN as TOKEN,
+} from "./github-text-patterns.js";
 import { FootnoteLabelWidget, FootnoteRefWidget } from "./github-widgets.js";
 
 const PROTECTED_NODES = new Set([
@@ -9,18 +16,12 @@ const PROTECTED_NODES = new Set([
   "HTMLTag",
   "Comment",
   "CommentBlock",
+  "Escape",
   "Image",
   "Autolink",
   "URL",
   "Table",
 ]);
-const FOOTNOTE_REF_SOURCE = /^\[\^[^\s\]]+\]$/;
-const FOOTNOTE_DEF = /^ {0,3}\[\^([^\s\]]+)\]:[ \t]*/;
-const TOKEN =
-  /\[\^([^\s\]]+)\]|@([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\/[A-Za-z0-9][A-Za-z0-9_.-]*)?)|#(\d+)/g;
-const MENTION_BEFORE = /[A-Za-z0-9_/]/;
-const ISSUE_BEFORE = /[A-Za-z0-9_/\\]/;
-const ISSUE_AFTER = /[A-Za-z0-9_]/;
 
 function collectProtected(ctx, tree) {
   const intervals = ctx.alertMarkers.map((m) => ({ from: m.from, to: m.to }));
@@ -82,13 +83,14 @@ function decorateToken(ctx, match, start, end) {
     );
     return;
   }
+  const before = charAt(ctx, start - 1);
+  const after = charAt(ctx, end);
   if (match[2] !== undefined) {
-    if (MENTION_BEFORE.test(charAt(ctx, start - 1))) return;
+    if (!mentionBoundariesOk(before, after)) return;
     ctx.mark(start, end, "cm-mention");
     return;
   }
-  if (ISSUE_BEFORE.test(charAt(ctx, start - 1))) return;
-  if (ISSUE_AFTER.test(charAt(ctx, end))) return;
+  if (!issueBoundariesOk(before, after)) return;
   ctx.mark(start, end, "cm-issue-ref");
 }
 

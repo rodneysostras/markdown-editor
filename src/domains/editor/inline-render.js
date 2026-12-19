@@ -1,5 +1,10 @@
 import { colorFromCode } from "./color.js";
 import { emojiFor } from "./emojis.js";
+import {
+  INLINE_TOKEN,
+  issueBoundariesOk,
+  mentionBoundariesOk,
+} from "./github-text-patterns.js";
 import { directChildren } from "./markdown.js";
 import { githubParser } from "./markdown-language.js";
 
@@ -9,24 +14,19 @@ const INLINE_TAGS = {
   Strikethrough: "del",
 };
 
-const GITHUB_TOKEN =
-  /@([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\/[A-Za-z0-9][A-Za-z0-9_.-]*)?)|#(\d+)/g;
-const MENTION_BEFORE = /[A-Za-z0-9_/]/;
-const ISSUE_BEFORE = /[A-Za-z0-9_/\\]/;
-const ISSUE_AFTER = /[A-Za-z0-9_]/;
-
 function appendGithubText(parent, text) {
-  GITHUB_TOKEN.lastIndex = 0;
+  INLINE_TOKEN.lastIndex = 0;
   let pos = 0;
-  let match = GITHUB_TOKEN.exec(text);
+  let match = INLINE_TOKEN.exec(text);
   while (match) {
     const start = match.index;
     const end = start + match[0].length;
     const before = start > 0 ? text[start - 1] : "";
+    const after = text[end] ?? "";
     const ok =
       match[1] !== undefined
-        ? !MENTION_BEFORE.test(before)
-        : !ISSUE_BEFORE.test(before) && !ISSUE_AFTER.test(text[end] ?? "");
+        ? mentionBoundariesOk(before, after)
+        : issueBoundariesOk(before, after);
     if (ok) {
       if (start > pos)
         parent.appendChild(document.createTextNode(text.slice(pos, start)));
@@ -36,7 +36,7 @@ function appendGithubText(parent, text) {
       parent.appendChild(span);
       pos = end;
     }
-    match = GITHUB_TOKEN.exec(text);
+    match = INLINE_TOKEN.exec(text);
   }
   if (pos < text.length)
     parent.appendChild(document.createTextNode(text.slice(pos)));
