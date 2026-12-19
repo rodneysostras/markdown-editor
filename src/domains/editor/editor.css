@@ -98,6 +98,27 @@ body[data-layout="push"].tasks-open #editor {
 .cm-link:hover {
   text-decoration: underline;
 }
+.cm-mention {
+  color: var(--md-link);
+  font-weight: 600;
+}
+.cm-issue-ref {
+  color: var(--md-link);
+}
+.cm-footnote-ref {
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--md-link);
+}
+.cm-footnote-label {
+  color: var(--md-muted);
+  font-size: 0.9em;
+}
+.cm-editor .cm-line.cm-footnote-def {
+  border-left: 2px solid var(--md-border);
+  padding-left: 14px;
+  color: var(--md-muted);
+}
 .cm-inline-code {
   font-family: var(--mono);
   background: var(--md-inline-code-bg);

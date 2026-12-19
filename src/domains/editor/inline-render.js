@@ -9,29 +9,58 @@ const INLINE_TAGS = {
   Strikethrough: "del",
 };
 
+const GITHUB_TOKEN =
+  /@([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\/[A-Za-z0-9][A-Za-z0-9_.-]*)?)|#(\d+)/g;
+const MENTION_BEFORE = /[A-Za-z0-9_/]/;
+const ISSUE_BEFORE = /[A-Za-z0-9_/\\]/;
+const ISSUE_AFTER = /[A-Za-z0-9_]/;
+
+function appendGithubText(parent, text) {
+  GITHUB_TOKEN.lastIndex = 0;
+  let pos = 0;
+  let match = GITHUB_TOKEN.exec(text);
+  while (match) {
+    const start = match.index;
+    const end = start + match[0].length;
+    const before = start > 0 ? text[start - 1] : "";
+    const ok =
+      match[1] !== undefined
+        ? !MENTION_BEFORE.test(before)
+        : !ISSUE_BEFORE.test(before) && !ISSUE_AFTER.test(text[end] ?? "");
+    if (ok) {
+      if (start > pos)
+        parent.appendChild(document.createTextNode(text.slice(pos, start)));
+      const span = document.createElement("span");
+      span.className = match[1] !== undefined ? "cm-mention" : "cm-issue-ref";
+      span.textContent = match[0];
+      parent.appendChild(span);
+      pos = end;
+    }
+    match = GITHUB_TOKEN.exec(text);
+  }
+  if (pos < text.length)
+    parent.appendChild(document.createTextNode(text.slice(pos)));
+}
+
 function appendInlineChildren(parent, node, text) {
   let pos = node.from;
   for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.from > pos)
-      parent.appendChild(document.createTextNode(text.slice(pos, child.from)));
+    if (child.from > pos) appendGithubText(parent, text.slice(pos, child.from));
     walkInline(parent, child, text);
     pos = child.to;
   }
-  if (node.to > pos)
-    parent.appendChild(document.createTextNode(text.slice(pos, node.to)));
+  if (node.to > pos) appendGithubText(parent, text.slice(pos, node.to));
 }
 
 function appendWrapped(parent, node, text, tag) {
   const el = document.createElement(tag);
   let pos = node.from;
   for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.from > pos)
-      el.appendChild(document.createTextNode(text.slice(pos, child.from)));
+    if (child.from > pos) appendGithubText(el, text.slice(pos, child.from));
     walkInline(el, child, text);
     pos = child.to;
   }
-  if (node.to > pos)
-    el.appendChild(document.createTextNode(text.slice(pos, node.to)));
+  if (node.to > pos) appendGithubText(el, text.slice(pos, node.to));
   parent.appendChild(el);
 }
 
@@ -71,8 +100,19 @@ function appendEmoji(parent, node, text) {
 }
 
 function appendLink(parent, node, text) {
-  const marks = directChildren(node).filter((c) => c.name === "LinkMark");
+  const children = directChildren(node);
+  const marks = children.filter((c) => c.name === "LinkMark");
   const label = marks.length >= 2 ? text.slice(marks[0].to, marks[1].from) : "";
+  const hasTarget = children.some(
+    (c) => c.name === "URL" || c.name === "LinkLabel",
+  );
+  if (!hasTarget && label.startsWith("^")) {
+    const sup = document.createElement("sup");
+    sup.className = "cm-footnote-ref";
+    sup.textContent = label.slice(1);
+    parent.appendChild(sup);
+    return;
+  }
   if (label) {
     const span = document.createElement("span");
     span.className = "cm-link";

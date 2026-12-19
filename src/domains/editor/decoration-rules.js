@@ -41,11 +41,16 @@ function lineClasses(ctx, pos) {
   }
   const listDepth = ctx.listLines.get(pos);
   if (listDepth) classes.push("cm-list-item", `cm-list-depth-${listDepth}`);
+  if (ctx.footnoteLines.get(pos)) classes.push("cm-footnote-def");
   return classes.join(" ");
 }
 
 export function decorateQuoteLines(ctx) {
-  const positions = new Set([...ctx.quotes.keys(), ...ctx.listLines.keys()]);
+  const positions = new Set([
+    ...ctx.quotes.keys(),
+    ...ctx.listLines.keys(),
+    ...ctx.footnoteLines.keys(),
+  ]);
   for (const pos of positions) {
     if (ctx.lineHidden(pos)) continue;
     const cls = lineClasses(ctx, pos);

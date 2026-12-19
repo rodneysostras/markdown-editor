@@ -63,21 +63,22 @@ function decorateInlineCode(ctx, node) {
 function decorateLink(ctx, node) {
   if (ctx.alertMarkers.some((m) => node.from >= m.from && node.to <= m.to))
     return false;
-  if (ctx.touches(node.from, node.to)) {
-    ctx.mark(node.from, node.to, "cm-link");
-    return false;
-  }
   const children = ctx.childrenOf(node);
   const linkMarks = children.filter((child) => child.name === "LinkMark");
-  if (linkMarks.length < 2) return false;
-  const labelFrom = linkMarks[0].to;
-  const labelTo = linkMarks[1].from;
+  const labelFrom = linkMarks.length >= 2 ? linkMarks[0].to : node.from;
+  const labelTo = linkMarks.length >= 2 ? linkMarks[1].from : node.from;
   const label = ctx.doc.sliceString(labelFrom, labelTo);
   const hasTarget =
     linkMarks.length >= 3 ||
     children.some(
       (child) => child.name === "URL" || child.name === "LinkLabel",
     );
+  if (!hasTarget && label.startsWith("^")) return false;
+  if (ctx.touches(node.from, node.to)) {
+    ctx.mark(node.from, node.to, "cm-link");
+    return false;
+  }
+  if (linkMarks.length < 2) return false;
   if (!label || !hasTarget) return false;
   ctx.hide(node.from, labelFrom);
   ctx.hide(labelTo, node.to);

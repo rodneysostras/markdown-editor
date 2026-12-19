@@ -27,6 +27,42 @@ export class ColorCodeWidget extends WidgetType {
   }
 }
 
+export class FootnoteRefWidget extends WidgetType {
+  constructor(label) {
+    super();
+    this.label = label;
+  }
+
+  eq(other) {
+    return other instanceof FootnoteRefWidget && other.label === this.label;
+  }
+
+  toDOM() {
+    const sup = document.createElement("sup");
+    sup.className = "cm-footnote-ref";
+    sup.textContent = this.label;
+    return sup;
+  }
+}
+
+export class FootnoteLabelWidget extends WidgetType {
+  constructor(label) {
+    super();
+    this.label = label;
+  }
+
+  eq(other) {
+    return other instanceof FootnoteLabelWidget && other.label === this.label;
+  }
+
+  toDOM() {
+    const span = document.createElement("span");
+    span.className = "cm-footnote-label";
+    span.textContent = `${this.label}.`;
+    return span;
+  }
+}
+
 export class EmojiWidget extends WidgetType {
   constructor(glyph) {
     super();

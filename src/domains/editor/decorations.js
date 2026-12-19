@@ -3,6 +3,7 @@ import { findAlerts } from "./alerts.js";
 import { CodeBlockWidget } from "./code-widget.js";
 import { decorateQuoteLines, decorateTree } from "./decoration-rules.js";
 import { editorFocused, getTree } from "./editor-state.js";
+import { decorateGithubText } from "./github-text.js";
 import { tableData } from "./markdown.js";
 import { getMermaidEpoch } from "./mermaid.js";
 import { TableWidget } from "./table-widget.js";
@@ -123,6 +124,7 @@ function createDecorationContext(state) {
     ranges,
     quotes: new Map(),
     listLines: new Map(),
+    footnoteLines: new Map(),
     alertByBlockFrom: new Map(alerts.map((a) => [a.blockFrom, a])),
     alertByHeaderFrom: new Map(alerts.map((a) => [a.firstLineFrom, a])),
     alertMarkers: alerts.map((a) => ({ from: a.markerFrom, to: a.markerTo })),
@@ -151,7 +153,9 @@ function createDecorationContext(state) {
 
 export function buildDecorations(state) {
   const ctx = createDecorationContext(state);
-  decorateTree(ctx, getTree(state).cursor());
+  const tree = getTree(state);
+  decorateTree(ctx, tree.cursor());
+  decorateGithubText(ctx, tree);
   decorateQuoteLines(ctx);
   for (const block of ctx.hiddenBlocks) ctx.ranges.push(block.deco);
   return Decoration.set(ctx.ranges, true);
