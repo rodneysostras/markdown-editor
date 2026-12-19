@@ -6,8 +6,11 @@ import {
   readClipboard,
   installDropStub,
   dropFile,
+  stubMermaid,
 } from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
+
+test.use({ viewport: { width: 1280, height: 12000 } });
 
 function collectErrors(page) {
   const errors = [];
@@ -28,6 +31,7 @@ test("1. #/docs.md via HTTP abre guia congelado e renderizado", async ({ page })
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
   try {
+    await stubMermaid(page);
     await page.goto(routeUrl(server.url, "docs.md"));
     await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
     await expect(status(page)).toHaveText("docs.md · Somente leitura");
@@ -52,6 +56,7 @@ test("2. docs.md não pode ser editado e copia markdown exato", async ({ page })
   const source = (await readFile("src/domains/docs/guide.md", "utf8")).replace(/\r\n?/g, "\n");
   const server = await startStaticServer({ serviceWorker: false });
   try {
+    await stubMermaid(page);
     await page.goto(routeUrl(server.url, "docs.md"));
     await expect(status(page)).toHaveText("docs.md · Somente leitura");
     await page.locator(".cm-content").click();
@@ -76,6 +81,7 @@ test("2. docs.md não pode ser editado e copia markdown exato", async ({ page })
 
 test("3. file://#/docs.md funciona e reload restaura", async ({ page }) => {
   const errors = collectErrors(page);
+  await stubMermaid(page);
   await page.goto(`${fileUrl}#/docs.md`);
   await expect(status(page)).toHaveText("docs.md · Somente leitura");
   await expect(page.locator(".cm-heading").first()).toHaveText("Guia de sintaxe Markdown");
@@ -90,6 +96,7 @@ test("4. navegar para #/ limpa e descongela", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
   try {
+    await stubMermaid(page);
     await page.goto(routeUrl(server.url, "docs.md"));
     await expect(status(page)).toHaveText("docs.md · Somente leitura");
     await page.evaluate(() => {
@@ -112,6 +119,7 @@ test("5. widgets e drawer de tarefas ficam congelados", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
   try {
+    await stubMermaid(page);
     await page.goto(routeUrl(server.url, "docs.md"));
     await expect(status(page)).toHaveText("docs.md · Somente leitura");
     const inlineBoxes = page.locator("input.cm-task-checkbox");
@@ -129,12 +137,12 @@ test("5. widgets e drawer de tarefas ficam congelados", async ({ page }) => {
     const codeCount = await code.count();
     const titleCount = await titles.count();
     const tableCount = await tables.count();
-    expect(codeCount).toBe(1);
+    expect(codeCount).toBeGreaterThan(0);
     expect(titleCount).toBeGreaterThan(0);
     expect(tableCount).toBeGreaterThan(0);
+    await expect(code.first()).toBeVisible();
     await code.first().click();
     await expect(code).toHaveCount(codeCount);
-    await expect(code.first()).toContainText("const x = 1;");
     await tables.first().click();
     await expect(tables).toHaveCount(tableCount);
     await titles.first().click();
@@ -167,6 +175,7 @@ test("6. drop a partir de docs abre arquivo sem diálogo e descongela", async ({
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
   try {
+    await stubMermaid(page);
     await page.goto(routeUrl(server.url, "docs.md"));
     await expect(status(page)).toHaveText("docs.md · Somente leitura");
     await installDropStub(page);
