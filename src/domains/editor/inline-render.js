@@ -5,6 +5,7 @@ import {
   issueBoundariesOk,
   mentionBoundariesOk,
 } from "./github-text-patterns.js";
+import { appendHtmlChildren } from "./html-inline.js";
 import { directChildren } from "./markdown.js";
 import { githubParser } from "./markdown-language.js";
 
@@ -43,24 +44,12 @@ function appendGithubText(parent, text) {
 }
 
 function appendInlineChildren(parent, node, text) {
-  let pos = node.from;
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.from > pos) appendGithubText(parent, text.slice(pos, child.from));
-    walkInline(parent, child, text);
-    pos = child.to;
-  }
-  if (node.to > pos) appendGithubText(parent, text.slice(pos, node.to));
+  appendHtmlChildren(parent, node, text, appendGithubText, walkInline);
 }
 
 function appendWrapped(parent, node, text, tag) {
   const el = document.createElement(tag);
-  let pos = node.from;
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.from > pos) appendGithubText(el, text.slice(pos, child.from));
-    walkInline(el, child, text);
-    pos = child.to;
-  }
-  if (node.to > pos) appendGithubText(el, text.slice(pos, node.to));
+  appendHtmlChildren(el, node, text, appendGithubText, walkInline);
   parent.appendChild(el);
 }
 

@@ -63,6 +63,20 @@ export class FootnoteLabelWidget extends WidgetType {
   }
 }
 
+export class BrWidget extends WidgetType {
+  eq(other) {
+    return other instanceof BrWidget;
+  }
+
+  toDOM() {
+    return document.createElement("br");
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 export class EmojiWidget extends WidgetType {
   constructor(glyph) {
     super();

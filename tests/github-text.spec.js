@@ -68,6 +68,8 @@ test("menções e refs em contextos protegidos ficam literais", async ({ page })
 
   await expect(page.locator(".cm-mention")).toHaveCount(0);
   await expect(page.locator(".cm-issue-ref")).toHaveCount(0);
+  expect(await line(page, 0).textContent()).not.toContain("<!-- @x #9 -->");
+  await page.keyboard.press("Control+A");
   const text = await line(page, 0).textContent();
   expect(text).toContain("<!-- @x #9 -->");
   expect(text).toContain("#123abc");

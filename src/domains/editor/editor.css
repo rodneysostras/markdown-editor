@@ -142,6 +142,20 @@ body[data-layout="push"].tasks-open #editor {
 .cm-emoji {
   font-family: inherit;
 }
+.cm-html-sub {
+  font-size: 0.75em;
+  vertical-align: sub;
+}
+.cm-html-sup {
+  font-size: 0.75em;
+  vertical-align: super;
+}
+.cm-html-ins {
+  text-decoration: underline;
+}
+.cm-line.cm-comment-hidden {
+  display: none;
+}
 .cm-image {
   max-width: 100%;
   height: auto;
