@@ -1,0 +1,29 @@
+.cm-bullet {
+  display: inline-block;
+  width: 1ch;
+  color: var(--md-muted);
+}
+
+.cm-task-checkbox {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--md-checkbox-border);
+  border-radius: 4px;
+  background: var(--md-checkbox-bg);
+  vertical-align: middle;
+  margin: 0 6px 2px 0;
+  cursor: pointer;
+}
+.cm-task-checkbox:checked {
+  border-color: var(--md-checkbox-checked-bg);
+  background-color: var(--md-checkbox-checked-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ffffff' d='M13.78 4.22a.75.75 0 0 1 0 1.06l-6.5 6.5a.75.75 0 0 1-1.06 0l-3.25-3.25a.75.75 0 1 1 1.06-1.06L6.75 10.19l5.97-5.97a.75.75 0 0 1 1.06 0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px;
+}
+.cm-task-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

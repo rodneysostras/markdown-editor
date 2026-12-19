@@ -89,7 +89,7 @@ test("1. cinco tipos renderizam com classes, títulos, ícones e cores", async (
           borderWidth: style.borderLeftWidth,
           borderStyle: style.borderLeftStyle,
           color: style.color,
-          expectedBorder: type ? resolveVar(`--alert-${type}`) : null,
+          expectedBorder: type ? resolveVar(`--md-alert-${type}`) : null,
         };
       }),
       contentLines: [...document.querySelectorAll(".cm-line.cm-alert:not(.cm-alert-header)")].map((el) => ({
@@ -97,7 +97,7 @@ test("1. cinco tipos renderizam com classes, títulos, ícones e cores", async (
         end: el.classList.contains("cm-alert-end"),
         text: el.textContent,
       })),
-      expectedFg: resolveVar("--fg"),
+      expectedFg: resolveVar("--md-fg"),
     };
   });
 
