@@ -1,3 +1,4 @@
+import { initDocsCopyShortcuts } from "../domains/docs/copy-shortcuts.js";
 import { initEditor } from "../domains/editor/editor.js";
 import { initDialogs } from "../domains/files/dialogs.js";
 import {
@@ -25,6 +26,7 @@ import "./app.css";
 import "./pwa.js";
 
 initEditor({ onDocChange: onDocumentChange });
+initDocsCopyShortcuts();
 initLayout();
 initOutline();
 initTasks();

@@ -100,6 +100,10 @@ test("1. guia completo renderiza todas as seções e exemplos do markdown embuti
     expect(renderedLines).not.toContain("# Títulos");
     expect(renderedLines).not.toContain("[!NOTE]");
     expect(renderedLines).not.toContain("**negrito**");
+    expect(renderedLines).toContain(
+      "Fora da whitelist permanece literal: <b>negrito</b>",
+    );
+    await expect(page.locator(".cm-content b")).toHaveCount(0);
     await page.locator("#copy").click();
     await expect(page.locator("#copy")).toHaveText("Copiado");
     expect(await readClipboard(page)).toBe(source);

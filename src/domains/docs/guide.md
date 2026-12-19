@@ -227,6 +227,8 @@ H<sub>2</sub>O e x<sup>2</sup>
 
 <ins>texto sublinhado</ins><br>nova linha
 
+Fora da whitelist permanece literal: <b>negrito</b>
+
 ## Comentários HTML
 
 Comentários `<!-- ... -->` ficam ocultos no preview, tanto inline quanto em bloco.
@@ -290,7 +292,7 @@ linha dois<br>linha três
 
 ## Limitações
 
-O editor reproduz a sintaxe básica e os recursos visualmente renderizáveis localmente, sem rede nem persistência do guia.
+O editor reproduz a sintaxe básica e os recursos visualmente renderizáveis localmente, sem persistência do guia. O Mermaid carrega o renderizador do CDN apenas quando necessário; offline, cai no bloco de código.
 
 - Recursos contextuais do GitHub não são reproduzidos: reescrita de links relativos, autolinks de issue/PR com título e upload de assets.
 - HTML fora da whitelist permanece literal; `<picture>` não é suportado.

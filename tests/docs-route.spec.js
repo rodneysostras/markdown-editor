@@ -66,11 +66,15 @@ test("2. docs.md não pode ser editado e copia markdown exato", async ({ page })
     await page.keyboard.press("Control+Z");
     await expect(status(page)).toHaveText("docs.md · Somente leitura");
     await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "false");
-    expect(await page.locator(".cm-content").getAttribute("contenteditable")).toBe("false");
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+C");
+    await expect.poll(() => readClipboard(page)).toBe(source);
+    const rendered = (await page.locator(".cm-line").allTextContents()).join("\n");
+    expect(rendered).not.toContain("# Guia");
+    expect(rendered).not.toContain("```");
     await page.locator("#copy").click();
     await expect(page.locator("#copy")).toHaveText("Copiado");
     const copied = await readClipboard(page);
-    expect(copied).not.toBe("# Hackeado");
     expect(copied).toBe(source);
     await expect(page.locator(".cm-heading").first()).toHaveText("Guia de sintaxe Markdown");
     expect(errors).toEqual([]);
@@ -151,14 +155,16 @@ test("5. widgets e drawer de tarefas ficam congelados", async ({ page }) => {
     expect(revealed).not.toContain("# Guia");
     expect(revealed).not.toContain("[!NOTE]");
     expect(revealed).not.toContain("```");
-    expect(revealed).not.toContain("| Recurso");
+    expect(revealed).not.toContain("| Sintaxe");
 
     await page.getByRole("button", { name: "Tarefas" }).click();
-    await page.waitForTimeout(350);
+    await expect(page.locator("#tasks")).toHaveClass(/\bopen\b/);
     const drawerBoxes = page.locator("#tasks input.tasks-checkbox");
     await expect(drawerBoxes).toHaveCount(2);
+    await expect(drawerBoxes.nth(0)).toBeInViewport();
     await expect(drawerBoxes.nth(0)).toBeDisabled();
     await expect(drawerBoxes.nth(1)).toBeDisabled();
+    await drawerBoxes.nth(0).scrollIntoViewIfNeeded();
     await drawerBoxes.nth(0).click({ force: true });
     await expect(drawerBoxes.nth(0)).not.toBeChecked();
     await expect(page.locator("input.cm-task-checkbox").nth(0)).not.toBeChecked();
