@@ -27,7 +27,11 @@ function decorateBlockquote(ctx, node) {
   ) {
     ctx.ranges.push(
       Decoration.replace({
-        widget: new AlertTitleWidget(alert.typeUpper, alert.label),
+        widget: new AlertTitleWidget(
+          alert.typeUpper,
+          alert.label,
+          ctx.readOnly,
+        ),
       }).range(alert.markerFrom, alert.markerTo),
     );
   }
@@ -110,7 +114,7 @@ function decorateTaskMarker(ctx, node) {
   const checked = ch === "x" || ch === "X";
   ctx.ranges.push(
     Decoration.replace({
-      widget: new TaskCheckboxWidget(checked, node.from),
+      widget: new TaskCheckboxWidget(checked, node.from, ctx.readOnly),
     }).range(node.from, node.to),
   );
   return false;

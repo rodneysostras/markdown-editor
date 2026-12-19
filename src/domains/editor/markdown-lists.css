@@ -47,3 +47,7 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.cm-task-checkbox:disabled {
+  opacity: 1;
+  cursor: default;
+}

@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { fileUrl, routeUrl, readClipboard } from "./helpers.js";
+import {
+  fileUrl,
+  routeUrl,
+  readClipboard,
+  installDropStub,
+  dropFile,
+} from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
 function collectErrors(page) {
@@ -96,6 +102,88 @@ test("4. navegar para #/ limpa e descongela", async ({ page }) => {
     await page.keyboard.press("Control+A");
     await page.keyboard.press("Control+C");
     expect(await readClipboard(page)).toBe("editável");
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("5. widgets e drawer de tarefas ficam congelados", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.goto(routeUrl(server.url, "docs.md"));
+    await expect(status(page)).toHaveText("docs.md · Somente leitura");
+    const inlineBoxes = page.locator("input.cm-task-checkbox");
+    await expect(inlineBoxes).toHaveCount(2);
+    await expect(inlineBoxes.nth(0)).toBeDisabled();
+    await expect(inlineBoxes.nth(0)).not.toBeChecked();
+    await expect(inlineBoxes.nth(1)).toBeDisabled();
+    await expect(inlineBoxes.nth(1)).toBeChecked();
+    await inlineBoxes.nth(0).click({ force: true });
+    await expect(page.locator("input.cm-task-checkbox").nth(0)).not.toBeChecked();
+
+    const code = page.locator("pre.cm-code-block");
+    const titles = page.locator(".cm-alert-title");
+    const tables = page.locator("table.cm-table");
+    const codeCount = await code.count();
+    const titleCount = await titles.count();
+    const tableCount = await tables.count();
+    expect(codeCount).toBe(1);
+    expect(titleCount).toBeGreaterThan(0);
+    expect(tableCount).toBeGreaterThan(0);
+    await code.first().click();
+    await expect(code).toHaveCount(codeCount);
+    await expect(code.first()).toContainText("const x = 1;");
+    await tables.first().click();
+    await expect(tables).toHaveCount(tableCount);
+    await titles.first().click();
+    await expect(titles).toHaveCount(titleCount);
+    const revealed = (await page.locator(".cm-line").allTextContents()).join("\n");
+    expect(revealed).not.toContain("# Guia");
+    expect(revealed).not.toContain("[!NOTE]");
+    expect(revealed).not.toContain("```");
+    expect(revealed).not.toContain("| Recurso");
+
+    await page.getByRole("button", { name: "Tarefas" }).click();
+    await page.waitForTimeout(350);
+    const drawerBoxes = page.locator("#tasks input.tasks-checkbox");
+    await expect(drawerBoxes).toHaveCount(2);
+    await expect(drawerBoxes.nth(0)).toBeDisabled();
+    await expect(drawerBoxes.nth(1)).toBeDisabled();
+    await drawerBoxes.nth(0).click({ force: true });
+    await expect(drawerBoxes.nth(0)).not.toBeChecked();
+    await expect(page.locator("input.cm-task-checkbox").nth(0)).not.toBeChecked();
+    await expect(status(page)).toHaveText("docs.md · Somente leitura");
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("6. drop a partir de docs abre arquivo sem diálogo e descongela", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await page.goto(routeUrl(server.url, "docs.md"));
+    await expect(status(page)).toHaveText("docs.md · Somente leitura");
+    await installDropStub(page);
+    await dropFile(page, "nota.md", "# Nota");
+    await expect(status(page)).toHaveText("nota.md · Salvo");
+    await expect(page.locator("#unsaved-dialog")).not.toHaveAttribute(
+      "open",
+      "",
+    );
+    await expect(page.locator(".cm-content")).toHaveAttribute(
+      "contenteditable",
+      "true",
+    );
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText(" editado");
+    await expect(status(page)).toHaveText("nota.md · Salvo");
     expect(errors).toEqual([]);
   } finally {
     await server.close();

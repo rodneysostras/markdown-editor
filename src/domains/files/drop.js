@@ -48,6 +48,7 @@ async function resolveDroppedFile(items, files, fsa) {
 }
 
 async function confirmReplaceCurrent() {
+  if (state.frozen) return true;
   if (state.fileHandle === null && state.view.state.doc.length > 0) {
     const choice = await askUnsaved();
     if (choice === "cancel") return false;
@@ -113,6 +114,7 @@ export async function openDroppedFile(items, files, fsa) {
   if (!fsa) setCurrentRoute(null);
   state.fileName = name;
   state.readOnly = !fsa;
+  state.frozen = false;
   const doc = text.replace(/\r\n?/g, "\n");
   setDroppedDocument(doc);
   if (

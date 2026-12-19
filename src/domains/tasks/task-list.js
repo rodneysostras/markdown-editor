@@ -46,7 +46,7 @@ export function pruneTaskEntries(entries) {
   return kept;
 }
 
-export function buildTaskList(entries) {
+export function buildTaskList(entries, { disabled = false } = {}) {
   const list = document.createElement("ul");
   list.className = "outline-tree";
   for (const entry of entries) {
@@ -60,6 +60,7 @@ export function buildTaskList(entries) {
       checkbox.className = "tasks-checkbox";
       checkbox.dataset.pos = String(entry.task.pos);
       checkbox.checked = entry.task.checked;
+      checkbox.disabled = disabled;
       checkbox.setAttribute("aria-label", "Marcar tarefa");
       const item = document.createElement("button");
       item.type = "button";
@@ -76,7 +77,7 @@ export function buildTaskList(entries) {
       heading.dataset.pos = String(entry.heading.pos);
       heading.textContent = entry.heading.text;
       li.appendChild(heading);
-      li.appendChild(buildTaskList(entry.items));
+      li.appendChild(buildTaskList(entry.items, { disabled }));
     }
     list.appendChild(li);
   }

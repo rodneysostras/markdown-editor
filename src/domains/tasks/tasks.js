@@ -55,7 +55,9 @@ export function renderTasks() {
       parentItems.push({ type: "task", task });
     }
   }
-  tasksNav.appendChild(buildTaskList(pruneTaskEntries(rootItems)));
+  tasksNav.appendChild(
+    buildTaskList(pruneTaskEntries(rootItems), { disabled: state.frozen }),
+  );
   if (focusedPos !== null) {
     const next = [...tasksNav.querySelectorAll(".tasks-checkbox")].find(
       (input) => input.dataset.pos === focusedPos,
@@ -78,6 +80,10 @@ export function setTasksOpen(open) {
 }
 
 function handleTasksChange(event) {
+  if (state.frozen) {
+    renderTasks();
+    return;
+  }
   if (
     !(event.target instanceof HTMLInputElement) ||
     !event.target.classList.contains("tasks-checkbox")

@@ -49,13 +49,19 @@ export class TableWidget extends WidgetType {
     }
     table.appendChild(tbody);
     wrap.appendChild(table);
-    wrap.addEventListener("click", () => {
-      const pos = view.posAtDOM(wrap);
-      if (pos != null) {
-        view.dispatch({ selection: { anchor: pos + 1 }, scrollIntoView: true });
-        view.focus();
-      }
-    });
+    if (!view.state.readOnly) {
+      wrap.addEventListener("click", () => {
+        if (view.state.readOnly) return;
+        const pos = view.posAtDOM(wrap);
+        if (pos != null) {
+          view.dispatch({
+            selection: { anchor: pos + 1 },
+            scrollIntoView: true,
+          });
+          view.focus();
+        }
+      });
+    }
     return wrap;
   }
 }

@@ -120,6 +120,7 @@ function createDecorationContext(state) {
   const ranges = [];
   const ctx = {
     doc,
+    readOnly: state.readOnly,
     hiddenBlocks,
     ranges,
     quotes: new Map(),
