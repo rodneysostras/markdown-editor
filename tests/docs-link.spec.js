@@ -1,5 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { routeUrl, stubMermaid } from "./helpers.js";
+import { readClipboard, routeUrl, stubMermaid } from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
 function collectErrors(page) {
@@ -45,6 +46,78 @@ test("ícone de documentação abre #/docs.md congelado", async ({ page }) => {
     await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "true");
     await link.click();
     await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("documento existente pede confirmação antes de abrir docs e Cancelar preserva", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await stubMermaid(page);
+    await page.goto(server.url);
+    await page.locator(".cm-content").click();
+    await page.keyboard.insertText("# Meu doc\n\nconteúdo");
+    const dialog = page.locator("#docs-dialog");
+    const link = page.locator("#docs-link");
+
+    await link.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("#docs-dialog-title")).toHaveText("Abrir a documentação?");
+    await expect(dialog.locator("p")).toContainText("Baixe o markdown");
+    await expect(page).toHaveURL(server.url);
+    await expect(page.locator("#status")).toHaveText("");
+
+    await page.locator("#docs-cancel").click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(server.url);
+    await expect(page.locator(".cm-heading").first()).toHaveText("Meu doc");
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+C");
+    expect(await readClipboard(page)).toBe("# Meu doc\n\nconteúdo");
+
+    await link.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.locator(".cm-heading").first()).toHaveText("Meu doc");
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+C");
+    expect(await readClipboard(page)).toBe("# Meu doc\n\nconteúdo");
+
+    await link.click();
+    await expect(dialog).toBeVisible();
+    await page.locator("#docs-continue").click();
+    await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
+    await expect(page.locator("#status")).toHaveText("docs.md · Somente leitura");
+    await expect(page.locator(".cm-heading").first()).toHaveText("Guia de sintaxe Markdown");
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("Baixar .md salva o documento atual antes de abrir docs", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await stubMermaid(page);
+    await page.goto(server.url);
+    await page.locator(".cm-content").click();
+    await page.keyboard.insertText("# Rascunho");
+    await page.locator("#docs-link").click();
+    await expect(page.locator("#docs-dialog")).toBeVisible();
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#docs-download").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("markdown.md");
+    expect(await readFile(await download.path(), "utf8")).toBe("# Rascunho");
+    await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
+    await expect(page.locator("#status")).toHaveText("docs.md · Somente leitura");
     expect(errors).toEqual([]);
   } finally {
     await server.close();

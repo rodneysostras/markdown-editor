@@ -12,6 +12,7 @@ export const state = {
   currentStatusAlert: "",
   warningTimer: null,
   unsavedResolve: null,
+  docsResolve: null,
   lastSavedText: "",
   lastWriteFailed: false,
   saveTimer: null,
