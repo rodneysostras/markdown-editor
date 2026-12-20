@@ -25,8 +25,9 @@ test("1. header fixo em 420px não sobrepõe status e controles e oculta contado
   const status = await page.locator("#status").boundingBox();
   const copy = await page.locator("#copy").boundingBox();
   const share = await page.locator("#share").boundingBox();
+  const docs = await page.locator("#docs-link").boundingBox();
   const tasks = await page.locator("#tasks-toggle").boundingBox();
-  for (const box of [toggle, status, copy, share, tasks]) {
+  for (const box of [toggle, status, copy, share, docs, tasks]) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(49);
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -35,7 +36,8 @@ test("1. header fixo em 420px não sobrepõe status e controles e oculta contado
   expect(status.x).toBeGreaterThanOrEqual(toggle.x + toggle.width);
   expect(status.x + status.width).toBeLessThanOrEqual(copy.x + 1);
   expect(copy.x + copy.width).toBeLessThanOrEqual(share.x + 1);
-  expect(share.x + share.width).toBeLessThanOrEqual(tasks.x + 1);
+  expect(share.x + share.width).toBeLessThanOrEqual(docs.x + 1);
+  expect(docs.x + docs.width).toBeLessThanOrEqual(tasks.x + 1);
   const statusStyle = await page.locator("#status").evaluate((el) => {
     const s = getComputedStyle(el);
     return {
@@ -76,8 +78,8 @@ test("2. drawers e alças vão do topo até embaixo, header sem borda fica entre
   const outline = await page.locator("#outline").boundingBox();
   const tasks = await page.locator("#tasks").boundingBox();
   const editor = await page.locator("#editor").boundingBox();
-  const copyBox = await page.locator("#copy").boundingBox();
   const share = await page.locator("#share").boundingBox();
+  const docsLink = await page.locator("#docs-link").boundingBox();
   const outlineToggle = await page.locator("#outline-toggle").boundingBox();
   const tasksToggle = await page.locator("#tasks-toggle").boundingBox();
   expect(Math.abs(top.y)).toBeLessThanOrEqual(1);
@@ -101,19 +103,20 @@ test("2. drawers e alças vão do topo até embaixo, header sem borda fica entre
   expect(firstTaskItem.y).toBeGreaterThanOrEqual(10);
   expect(firstTaskItem.y).toBeLessThan(48);
   await expect(page.locator("#status")).toBeHidden();
-  await expect(page.locator("#copy")).toBeVisible();
+  await expect(page.locator("#copy")).toBeHidden();
   await expect(page.locator("#share")).toBeVisible();
+  await expect(page.locator("#docs-link")).toBeVisible();
   await expect(page.locator("#outline-toggle")).toBeVisible();
   await expect(page.locator("#tasks-toggle")).toBeVisible();
-  for (const box of [copyBox, share, outlineToggle, tasksToggle]) {
+  for (const box of [share, docsLink, outlineToggle, tasksToggle]) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(49);
     expect(box.x).toBeGreaterThanOrEqual(top.x - 1);
     expect(box.x + box.width).toBeLessThanOrEqual(top.x + top.width + 1);
   }
-  expect(outlineToggle.x + outlineToggle.width).toBeLessThanOrEqual(copyBox.x + 1);
-  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(share.x + 1);
-  expect(share.x + share.width).toBeLessThanOrEqual(tasksToggle.x + 1);
+  expect(outlineToggle.x + outlineToggle.width).toBeLessThanOrEqual(share.x + 1);
+  expect(share.x + share.width).toBeLessThanOrEqual(docsLink.x + 1);
+  expect(docsLink.x + docsLink.width).toBeLessThanOrEqual(tasksToggle.x + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -234,6 +237,7 @@ test("4. overlay 500 com tarefas 452: header estreito mantém só o toggle de ta
   expect(Math.abs(narrowHeader.width - 48)).toBeLessThanOrEqual(2);
   await expect(header).toHaveClass(/compact/);
   await expect(page.locator("#share")).toBeHidden();
+  await expect(page.locator("#docs-link")).toBeHidden();
   await expect(copy).toBeHidden();
   await expect(toggleOutline).toBeHidden();
   await expect(toggleTasks).toBeVisible();
@@ -251,6 +255,7 @@ test("4. overlay 500 com tarefas 452: header estreito mantém só o toggle de ta
   expect(Math.abs(restored.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(restored.width - 500)).toBeLessThanOrEqual(2);
   await expect(page.locator("#share")).toBeVisible();
+  await expect(page.locator("#docs-link")).toBeVisible();
   await expect(copy).toBeVisible();
   await expect(toggleOutline).toBeVisible();
   await expect(toggleTasks).toBeVisible();
@@ -271,7 +276,7 @@ test("5. ambos os drawers cobrindo viewport: header sem vazamento e Escape fecha
   await page.waitForTimeout(350);
   await expect(header).toHaveClass(/compact/);
   const visibleControls = await page.evaluate(() => {
-    const ids = ["copy", "share", "status", "doc-count", "outline-toggle", "tasks-toggle"];
+    const ids = ["copy", "share", "docs-link", "status", "doc-count", "outline-toggle", "tasks-toggle"];
     return ids.filter((id) => {
       const el = document.getElementById(id);
       const style = getComputedStyle(el);
@@ -297,7 +302,7 @@ test("5. ambos os drawers cobrindo viewport: header sem vazamento e Escape fecha
 
 test("6. largura do botão copiar não fica obsoleta durante o feedback de cópia", async ({ page }) => {
   const errors = collectErrors(page);
-  await page.setViewportSize({ width: 760, height: 700 });
+  await page.setViewportSize({ width: 800, height: 700 });
   await openEditor(page);
   await replaceDoc(page, "# Um\n\n- [ ] a");
   const header = page.locator("#topbar");

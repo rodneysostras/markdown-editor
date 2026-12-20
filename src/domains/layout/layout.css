@@ -98,7 +98,8 @@ body.tasks-open header#topbar {
 
 #outline-toggle,
 #tasks-toggle,
-#share {
+#share,
+#docs-link {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -106,6 +107,7 @@ body.tasks-open header#topbar {
   width: 28px;
   height: 28px;
   padding: 0;
+  box-sizing: border-box;
   border-radius: 6px;
   border: 1px solid var(--btn-border);
   background: var(--btn-bg);
@@ -115,15 +117,21 @@ body.tasks-open header#topbar {
   pointer-events: auto;
 }
 
+#docs-link {
+  text-decoration: none;
+}
+
 #outline-toggle:hover,
 #tasks-toggle:hover,
-#share:hover {
+#share:hover,
+#docs-link:hover {
   opacity: 1;
 }
 
 #outline-toggle:focus-visible,
 #tasks-toggle:focus-visible,
-#share:focus-visible {
+#share:focus-visible,
+#docs-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
