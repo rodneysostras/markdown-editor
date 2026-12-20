@@ -172,6 +172,28 @@ test("10. Esc fecha o diálogo e cancela a abertura", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("10b. Cancelar no diálogo mantém o documento e não abre o arquivo", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await replaceDoc(page, "texto atual");
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await dropFile(page, "notas.md", "# Arquivo");
+  await expect(dialog(page)).toBeVisible();
+  await expect(page.locator("#unsaved-cancel")).toHaveText("Cancelar");
+  await expect(page.locator("#unsaved-save")).toHaveText("Salvar (.md)");
+  await expect(page.locator("#unsaved-discard")).toHaveText("Abrir arquivo");
+  await page.locator("#unsaved-cancel").click();
+  await expect(dialog(page)).toBeHidden();
+  await page.locator(".cm-content").click();
+  expect(await copyAll(page)).toBe("texto atual");
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  await page.waitForTimeout(200);
+  expect(downloads).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test("11. drop durante diálogo aberto é ignorado", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);

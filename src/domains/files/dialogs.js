@@ -15,6 +15,9 @@ import { downloadCurrent, finishUnsaved, showWarning } from "./storage.js";
 
 function bindDialogButtons() {
   document
+    .getElementById("unsaved-cancel")
+    .addEventListener("click", () => finishUnsaved("cancel"));
+  document
     .getElementById("unsaved-save")
     .addEventListener("click", () => finishUnsaved("save"));
   document

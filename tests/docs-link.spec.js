@@ -67,6 +67,9 @@ test("documento existente pede confirmação antes de abrir docs e Cancelar pres
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("#docs-dialog-title")).toHaveText("Abrir a documentação?");
     await expect(dialog.locator("p")).toContainText("Baixe o markdown");
+    await expect(page.locator("#docs-cancel")).toHaveText("Cancelar");
+    await expect(page.locator("#docs-download")).toHaveText("Salvar (.md)");
+    await expect(page.locator("#docs-continue")).toHaveText("Abrir documentação");
     await expect(page).toHaveURL(server.url);
     await expect(page.locator("#status")).toHaveText("");
 
