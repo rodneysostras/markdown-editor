@@ -1,5 +1,7 @@
 # GitHub Visual & Syntax Implementation Plan
 
+> **Superseded em 2026-12-19:** a entrega de `public/doc.html` foi substituída pela rota `#/docs.md` — ver `docs/superpowers/specs/2026-12-19-docs-route-design.md` e `docs/superpowers/plans/2026-12-19-docs-route.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Render markdown with a GitHub-like visual base (light/dark tokens), add the locally renderable syntax from GitHub's basic writing/formatting doc, and ship a standalone `public/doc.html` guide.

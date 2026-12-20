@@ -1,5 +1,7 @@
 # Visual GitHub, sintaxe básica GitHub e `doc.html` — Design
 
+> **Superseded em 2026-12-19:** a entrega de `public/doc.html` foi substituída pela rota `#/docs.md` — ver `docs/superpowers/specs/2026-12-19-docs-route-design.md` e `docs/superpowers/plans/2026-12-19-docs-route.md`.
+
 ## Intenção e por quê
 
 Aproximar a renderização ao vivo do editor do visual do GitHub e ampliar a sintaxe suportada com os recursos localmente renderizáveis da doc básica do GitHub, mantendo markdown como fonte única, cópia exata e o modelo de uma superfície de edição.
