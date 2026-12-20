@@ -1,4 +1,9 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from "@codemirror/commands";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { state } from "../../app/state.js";
@@ -75,7 +80,7 @@ function blurHandler(_event, view) {
 export function initEditor({ onDocChange = () => {} } = {}) {
   editorExtensions = [
     history(),
-    keymap.of([...defaultKeymap, ...historyKeymap]),
+    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     githubMarkdown,
     editorFocused,
     frozenCompartment.of([]),

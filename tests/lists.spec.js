@@ -100,3 +100,37 @@ test("linha aninhada ativa revela fonte crua e cópia preserva original", async 
   expect(await readClipboard(page)).toBe(original);
   expect(errors).toEqual([]);
 });
+
+test("Tab aninha item e Shift+Tab desaninha mantendo foco no editor", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await setDoc(page, "- um\n- dois");
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+
+  await page.keyboard.press("Tab");
+  await expect(line(page, 1)).toHaveClass(/cm-list-depth-2/);
+  await expect(line(page, 1).locator(".cm-bullet")).toHaveText("◦");
+  expect(await line(page, 1).evaluate((el) => getComputedStyle(el).paddingLeft)).toBe("24px");
+  expect(await page.evaluate(() => document.activeElement?.classList.contains("cm-content"))).toBe(true);
+
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe("- um\n  - dois\n\nfim");
+
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Tab");
+  await expect(line(page, 1)).toHaveClass(/cm-list-depth-1/);
+  await expect(line(page, 1).locator(".cm-bullet")).toHaveText("•");
+  expect(await line(page, 1).evaluate((el) => getComputedStyle(el).paddingLeft)).toBe("0px");
+  expect(await page.evaluate(() => document.activeElement?.classList.contains("cm-content"))).toBe(true);
+
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+C");
+  expect(await readClipboard(page)).toBe("- um\n- dois\n\nfim");
+  expect(errors).toEqual([]);
+});
