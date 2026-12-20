@@ -8,6 +8,7 @@ import {
   sharedRouteForText,
 } from "../files/routes.js";
 import { showWarning } from "../files/status.js";
+import { hasUnsavedChanges } from "../files/storage.js";
 
 const copyButtonEl = document.getElementById("copy");
 const docsLinkEl = document.getElementById("docs-link");
@@ -100,7 +101,7 @@ async function openDocs(event) {
   )
     return;
   if (isDocsRoute(getCurrentRoute())) return;
-  if (state.view.state.doc.length === 0) return;
+  if (state.fileHandle !== null || !hasUnsavedChanges()) return;
   event.preventDefault();
   if (state.docsResolve) return;
   const choice = await askDocsNavigation();

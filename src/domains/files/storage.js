@@ -38,6 +38,10 @@ export function askUnsaved() {
   });
 }
 
+export function hasUnsavedChanges() {
+  return state.view.state.doc.toString() !== state.lastSavedText;
+}
+
 export function resetToEmptyDocument() {
   closeShareLimit();
   cancelSaveTimer();

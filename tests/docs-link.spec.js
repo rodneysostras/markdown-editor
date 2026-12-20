@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { readClipboard, routeUrl, stubMermaid } from "./helpers.js";
+import {
+  dropFile,
+  installDropStub,
+  readClipboard,
+  routeUrl,
+  stubMermaid,
+} from "./helpers.js";
 import { startStaticServer } from "./pwa-server.js";
 
 function collectErrors(page) {
@@ -98,6 +104,38 @@ test("documento existente pede confirmação antes de abrir docs e Cancelar pres
     await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
     await expect(page.locator("#status")).toHaveText("docs.md · Somente leitura");
     await expect(page.locator(".cm-heading").first()).toHaveText("Guia de sintaxe Markdown");
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("arquivo aberto sem edição abre docs sem modal e salva edição pendente", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await stubMermaid(page);
+    await page.goto(server.url);
+    await installDropStub(page);
+    await dropFile(page, "notas.md", "# Notas");
+    await expect(page.locator("#status")).toHaveText("notas.md · Salvo");
+    await page.locator("#docs-link").click();
+    await expect(page.locator("#docs-dialog")).toBeHidden();
+    await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
+    await expect(page.locator("#status")).toHaveText("docs.md · Somente leitura");
+
+    await page.evaluate(() => { location.hash = "#/"; });
+    await dropFile(page, "notas.md", "# Notas");
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText(" editado");
+    await page.locator("#docs-link").click();
+    await expect(page.locator("#docs-dialog")).toBeHidden();
+    await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
+    await expect
+      .poll(() => page.evaluate(() => window.__writes.at(-1)), { timeout: 2000 })
+      .toEqual({ name: "notas.md", text: "# Notas editado" });
+    await expect(page.locator("#status")).toHaveText("docs.md · Somente leitura");
     expect(errors).toEqual([]);
   } finally {
     await server.close();
