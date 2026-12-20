@@ -28,7 +28,7 @@ export class TableWidget extends WidgetType {
     const makeCell = (tag, text, index) => {
       const cell = document.createElement(tag);
       const align = this.alignments[index];
-      if (align) cell.style.textAlign = align;
+      if (tag === "td" && align) cell.style.textAlign = align;
       cell.appendChild(renderInline(text));
       return cell;
     };

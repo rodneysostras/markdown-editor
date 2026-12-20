@@ -6,6 +6,7 @@ import {
   focusHeaderToggle,
 } from "../layout/layout.js";
 import { outlineHeadings } from "../outline/outline.js";
+import { initTaskDrag } from "./task-drag.js";
 import { buildTaskList, pruneTaskEntries, tasksFor } from "./task-list.js";
 
 export { buildTaskList, pruneTaskEntries, tasksFor } from "./task-list.js";
@@ -128,6 +129,7 @@ function handleTasksClick(event) {
 }
 
 export function initTasks() {
+  initTaskDrag(tasksNav);
   attachResize(tasksResize, "tasks");
   tasksToggle.addEventListener("click", () => {
     setTasksOpen(!tasksNav.classList.contains("open"));

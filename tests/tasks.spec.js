@@ -400,6 +400,42 @@ test("5. alternar checkbox grava no markdown", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("5b. checkbox maior e arrastar tarefa reordena o markdown", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const text = "# A\n- [ ] um\n- [ ] dois\n- [ ] tres\n\nfim";
+  await replaceDoc(page, text);
+  const nav = tasks(page);
+  await toggleTasks(page).click();
+  await expect(nav.locator(".tasks-item")).toHaveText(["um", "dois", "tres"]);
+
+  const boxStyle = await taskCheckbox(page, "um").evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { width: s.width, height: s.height, appearance: s.appearance, radius: s.borderRadius };
+  });
+  expect(boxStyle).toEqual({
+    width: "20px",
+    height: "20px",
+    appearance: "none",
+    radius: "4px",
+  });
+
+  await taskRow(page, "tres")
+    .locator(".tasks-drag-handle")
+    .dragTo(taskRow(page, "um"), { targetPosition: { x: 40, y: 2 } });
+  await expect(nav.locator(".tasks-item")).toHaveText(["tres", "um", "dois"]);
+  expect(await copyViaButton(page)).toBe("# A\n- [ ] tres\n- [ ] um\n- [ ] dois\n\nfim");
+
+  const target = taskRow(page, "dois");
+  const targetBox = await target.boundingBox();
+  await taskRow(page, "tres")
+    .locator(".tasks-drag-handle")
+    .dragTo(target, { targetPosition: { x: 40, y: targetBox.height - 2 } });
+  await expect(nav.locator(".tasks-item")).toHaveText(["um", "dois", "tres"]);
+  expect(await copyViaButton(page)).toBe(text);
+  expect(errors).toEqual([]);
+});
+
 test("6. foco permanece no checkbox e sequência sem refocar o editor", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);

@@ -7,13 +7,17 @@
   --md-block-bg: #f6f8fa;
   --md-quote-fg: #59636e;
   --md-heading-border: #d1d9e0;
-  --md-table-header-bg: #f6f8fa;
+  --md-table-header-bg: transparent;
   --md-table-stripe-bg: #f6f8fa;
   --md-hr: #d1d9e0;
   --md-checkbox-border: #818b98;
   --md-checkbox-bg: #ffffff;
   --md-checkbox-checked-bg: #0969da;
   --md-checkbox-check: #ffffff;
+  --md-checkbox-size: 20px;
+  --md-checkbox-radius: 4px;
+  --md-checkbox-check-size: 14px;
+  --md-checkbox-check-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ffffff' d='M13.78 4.22a.75.75 0 0 1 0 1.06l-6.5 6.5a.75.75 0 0 1-1.06 0l-3.25-3.25a.75.75 0 1 1 1.06-1.06L6.75 10.19l5.97-5.97a.75.75 0 0 1 1.06 0z'/%3E%3C/svg%3E");
   --md-color-swatch-border: rgba(31, 35, 40, 0.15);
   --md-alert-note: #0969da;
   --md-alert-tip: #1a7f37;
@@ -32,7 +36,6 @@
     --md-block-bg: #151b23;
     --md-quote-fg: #9198a1;
     --md-heading-border: #3d444d;
-    --md-table-header-bg: #151b23;
     --md-table-stripe-bg: #151b23;
     --md-hr: #3d444d;
     --md-checkbox-border: #3d444d;

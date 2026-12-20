@@ -98,7 +98,10 @@ function readInfo(page) {
       },
       table: {
         headBg: style(".cm-table th").backgroundColor,
+        headWeight: style(".cm-table th").fontWeight,
+        headAlign: style(".cm-table th").textAlign,
         cellBorder: style(".cm-table td").borderTopColor,
+        firstRowBg: style(".cm-table tbody tr:nth-child(1) td").backgroundColor,
         stripeBg: style(".cm-table tbody tr:nth-child(2) td").backgroundColor,
       },
       hr: {
@@ -140,14 +143,17 @@ test("tokens e componentes markdown seguem visual GitHub em claro e escuro", asy
   expect(info.quote).toEqual({ width: "4px", color: info.tokens.border, fg: info.tokens.quote });
   expect(info.table).toEqual({
     headBg: info.tokens.headerBg,
+    headWeight: "600",
+    headAlign: "center",
     cellBorder: info.tokens.border,
+    firstRowBg: "rgba(0, 0, 0, 0)",
     stripeBg: info.tokens.stripeBg,
   });
   expect(info.hr).toEqual({ height: "4px", bg: info.tokens.hr });
   expect(info.checkbox).toMatchObject({
     appearance: "none",
-    width: "16px",
-    height: "16px",
+    width: "20px",
+    height: "20px",
     radius: "4px",
     borderColor: info.tokens.checkboxBorder,
     bg: info.tokens.checkboxBg,
@@ -168,9 +174,18 @@ test("tokens e componentes markdown seguem visual GitHub em claro e escuro", asy
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   const dark = await readInfo(page);
-  for (const key of ["heading", "link", "inlineBg", "blockBg", "border", "quote", "headerBg", "stripeBg", "hr"]) {
+  for (const key of ["heading", "link", "inlineBg", "blockBg", "border", "quote", "stripeBg", "hr"]) {
     expect(dark.tokens[key]).not.toBe(info.tokens[key]);
   }
+  expect(dark.tokens.headerBg).toBe(info.tokens.headerBg);
+  expect(dark.table).toEqual({
+    headBg: dark.tokens.headerBg,
+    headWeight: "600",
+    headAlign: "center",
+    cellBorder: dark.tokens.border,
+    firstRowBg: "rgba(0, 0, 0, 0)",
+    stripeBg: "rgb(21, 27, 35)",
+  });
   expect(dark.h1Border.color).toBe(dark.tokens.heading);
   expect(dark.linkColor).toBe(dark.tokens.link);
   expect(dark.inlineCodeBg).toBe(dark.tokens.inlineBg);

@@ -53,6 +53,8 @@ export function buildTaskList(entries, { disabled = false } = {}) {
     const li = document.createElement("li");
     if (entry.type === "task") {
       li.className = "tasks-task";
+      li.dataset.pos = String(entry.task.pos);
+      if (!disabled) li.draggable = true;
       const row = document.createElement("div");
       row.className = "tasks-row";
       const checkbox = document.createElement("input");
@@ -67,7 +69,15 @@ export function buildTaskList(entries, { disabled = false } = {}) {
       item.className = "outline-item tasks-item";
       item.dataset.pos = String(entry.task.pos);
       item.textContent = entry.task.text;
-      row.append(checkbox, item);
+      if (disabled) {
+        row.append(checkbox, item);
+      } else {
+        const handle = document.createElement("span");
+        handle.className = "tasks-drag-handle";
+        handle.draggable = true;
+        handle.setAttribute("aria-hidden", "true");
+        row.append(handle, checkbox, item);
+      }
       li.appendChild(row);
     } else {
       li.className = "tasks-section";
