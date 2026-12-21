@@ -4,8 +4,8 @@ export const editorTemplate = `
       <button id="outline-toggle" type="button" aria-label="Índice" aria-controls="outline" aria-expanded="false" title="Índice"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5.5 3.5h8M5.5 8h8M5.5 12.5h8"/><circle cx="2.5" cy="3.5" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="12.5" r="1" fill="currentColor" stroke="none"/></svg></button>
       <div id="status" role="status" aria-live="polite"></div>
     </div>
+    <div data-editor-slot="topbar"></div>
     <div id="top-right">
-      <div data-editor-slot="topbar"></div>
       <span id="doc-count">0 linhas · 0 caracteres</span>
       <button id="copy" type="button">Copiar markdown</button>
       <button id="share" type="button" aria-label="Compartilhar" title="Compartilhar"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5 7.2 14.2 6 8.6 1.5 7.3Z"/><path d="M6 8.6 14.5 1.5"/></svg></button>
