@@ -32,7 +32,7 @@
 
 .tasks-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
@@ -80,7 +80,7 @@
   flex: none;
   width: var(--md-checkbox-size);
   height: var(--md-checkbox-size);
-  margin: 1px 0 0 2px;
+  margin: 0 0 0 2px;
   padding: 0;
   border: 1px solid var(--md-checkbox-border);
   border-radius: var(--md-checkbox-radius);

@@ -443,6 +443,28 @@ test("5b. checkbox maior e arrastar tarefa reordena o markdown", async ({ page }
   expect(errors).toEqual([]);
 });
 
+test("5c. checkbox e alça ficam centralizados quando o texto quebra em várias linhas", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const label = Array.from({ length: 24 }, (_, i) => `palavra${i + 1}`).join(" ");
+  await replaceDoc(page, `- [ ] ${label}`);
+  await toggleTasks(page).click();
+  const row = tasks(page).locator(".tasks-row").first();
+  const item = row.locator("button.tasks-item");
+  const checkbox = row.locator("input.tasks-checkbox");
+  const handle = row.locator(".tasks-drag-handle");
+  expect((await item.boundingBox()).height).toBeGreaterThan(40);
+  const centerY = (box) => box.y + box.height / 2;
+  const rowBox = await row.boundingBox();
+  const itemBox = await item.boundingBox();
+  const checkboxBox = await checkbox.boundingBox();
+  const handleBox = await handle.boundingBox();
+  expect(Math.abs(centerY(checkboxBox) - centerY(rowBox))).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(centerY(handleBox) - centerY(rowBox))).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(centerY(checkboxBox) - centerY(itemBox))).toBeLessThanOrEqual(1.5);
+  expect(errors).toEqual([]);
+});
+
 test("6. foco permanece no checkbox e sequência sem refocar o editor", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
