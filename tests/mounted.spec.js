@@ -125,6 +125,13 @@ test("2. create, eventos, autosave e Ctrl+S", async ({ page }) => {
       ),
     )
     .toBeGreaterThan(0);
+  expect(
+    await page.evaluate(() =>
+      window.__events
+        .filter((event) => event.type === "document-change")
+        .at(-1),
+    ),
+  ).toEqual({ type: "document-change", payload: { text: "# A!" } });
   await expect
     .poll(() =>
       page.evaluate(
@@ -298,5 +305,239 @@ test("5. controller.open com persistência customizada não altera URL", async (
   await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# A");
   expect(page.url()).toBe(`${fixtureUrl}#/host/route`);
   expect(await page.evaluate(() => location.hash)).toBe("#/host/route");
+  expect(errors).toEqual([]);
+});
+
+test("6. rejeição em save mostra falha, mantém texto e emite save-status failed", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() => {
+    window.__hooks.save = () => Promise.reject(new Error("boom"));
+  });
+  await page.evaluate(() =>
+    window.__editor.create({ name: "nota.md", text: "# A" }),
+  );
+  await page.locator(".md-editor .cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("!");
+  await expect(page.locator(".md-editor #status")).toHaveText(
+    "nota.md · Falha ao salvar",
+  );
+  expect(await page.evaluate(() => window.__editor.getText())).toBe("# A!");
+  expect(
+    await page.evaluate(() =>
+      window.__events.some(
+        (event) =>
+          event.type === "save-status" &&
+          event.payload.status === "failed" &&
+          event.payload.name === "nota.md",
+      ),
+    ),
+  ).toBe(true);
+  expect(await page.evaluate(() => window.__editor.flush())).toBe(false);
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# A!");
+  expect(errors).toEqual([]);
+});
+
+test("7. rejeição em importLocalFile propaga no controller e vira aviso no drop", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() => {
+    window.__hooks.importLocalFile = () =>
+      Promise.reject(new Error("import boom"));
+  });
+  const outcome = await page.evaluate(async () => {
+    const file = new File(["# X"], "x.md", { type: "text/markdown" });
+    try {
+      await window.__editor.importFile({ file });
+      return "resolved";
+    } catch (error) {
+      return error.message;
+    }
+  });
+  expect(outcome).toBe("import boom");
+  await disableFsa(page);
+  await dropFile(page, "drop.md", "# Drop");
+  await expect(page.locator(".md-editor #status")).toHaveText(
+    "Não foi possível abrir o arquivo",
+  );
+  expect(await page.evaluate(() => window.__editor.getText())).toBe("");
+  expect(page.url()).toBe(`${fixtureUrl}#/host/route`);
+  expect(errors).toEqual([]);
+});
+
+test("8. save e flush após destroy são inertes", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() =>
+    window.__editor.create({ name: "nota.md", text: "# A" }),
+  );
+  await page.evaluate(() => window.__editor.destroy());
+  const result = await page.evaluate(async () => {
+    const hostStatus = document.createElement("div");
+    hostStatus.id = "status";
+    hostStatus.textContent = "host";
+    document.body.appendChild(hostStatus);
+    let downloads = 0;
+    const originalCreate = URL.createObjectURL;
+    const originalClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (...args) => {
+      downloads++;
+      return originalCreate.apply(URL, args);
+    };
+    HTMLAnchorElement.prototype.click = () => {
+      downloads++;
+    };
+    const before = document.body.innerHTML;
+    let error = null;
+    let saveResult = "pending";
+    let flushResult = "pending";
+    try {
+      saveResult = (await window.__editor.save()) ?? "resolved";
+      flushResult = await window.__editor.flush();
+    } catch (caught) {
+      error = caught.message;
+    }
+    const after = document.body.innerHTML;
+    URL.createObjectURL = originalCreate;
+    HTMLAnchorElement.prototype.click = originalClick;
+    return {
+      downloads,
+      error,
+      untouched: before === after,
+      hostStatus: hostStatus.textContent,
+      saveResult,
+      flushResult,
+    };
+  });
+  expect(result).toEqual({
+    downloads: 0,
+    error: null,
+    untouched: true,
+    hostStatus: "host",
+    saveResult: "resolved",
+    flushResult: false,
+  });
+  expect(errors).toEqual([]);
+});
+
+test("9. save atrasado após destroy/remount não altera nova montagem", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() => {
+    window.__pendingSave = new Promise((resolve) => {
+      window.__resolveSave = resolve;
+    });
+    window.__hooks.save = () => window.__pendingSave;
+  });
+  await page.evaluate(() =>
+    window.__editor.create({ name: "antigo.md", text: "# A" }),
+  );
+  await page.locator(".md-editor .cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("!");
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__calls.some((call) => call.op === "save")),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    window.__oldSave = window.__editor.save();
+  });
+  await page.evaluate(() => {
+    window.__editor.destroy();
+    window.__editor = window.__mount();
+  });
+  await expect(page.locator("#host-root.md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() =>
+    window.__editor.create({ name: "novo.md", text: "# N" }),
+  );
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# N");
+  await expect(page.locator(".md-editor #status")).toHaveText(
+    "novo.md · Salvo",
+  );
+  await page.evaluate(() => window.__resolveSave());
+  await page.evaluate(() => window.__oldSave);
+  await page.waitForTimeout(50);
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# N");
+  await expect(page.locator(".md-editor #status")).toHaveText(
+    "novo.md · Salvo",
+  );
+  expect(await page.evaluate(() => window.__editor.getText())).toBe("# N");
+  expect(await page.evaluate(() => window.__editor.flush())).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("10. importLocalFile atrasado após destroy/remount não altera nova montagem", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() => {
+    window.__pendingImport = new Promise((resolve) => {
+      window.__resolveImport = resolve;
+    });
+    window.__hooks.importLocalFile = () => window.__pendingImport;
+  });
+  await disableFsa(page);
+  await dropFile(page, "atrasado.md", "# Atrasado");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__calls.some((call) => call.op === "importLocalFile"),
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    window.__editor.destroy();
+    window.__editor = window.__mount();
+  });
+  await expect(page.locator("#host-root.md-editor .cm-content")).toBeVisible();
+  await page.evaluate(() =>
+    window.__editor.create({ name: "novo.md", text: "# N" }),
+  );
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# N");
+  await page.evaluate(() => window.__resolveImport());
+  await page.waitForTimeout(50);
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# N");
+  await expect(page.locator(".md-editor #status")).toHaveText(
+    "novo.md · Salvo",
+  );
+  expect(await page.evaluate(() => window.__editor.getText())).toBe("# N");
+  expect(errors).toEqual([]);
+});
+
+test("11. destroy com diálogo de não salvo aberto resolve pendência e permite remontar", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await page.evaluate(async () => {
+    const file = new File(["# RO"], "ro.md", { type: "text/markdown" });
+    await window.__editor.importFile({ file });
+  });
+  await disableFsa(page);
+  await dropFile(page, "outro.md", "# Outro");
+  await expect(page.locator("#unsaved-dialog")).toBeVisible();
+  await page.evaluate(() => {
+    window.__editor.destroy();
+    window.__editor = window.__mount();
+  });
+  await page.waitForTimeout(50);
+  await expect(page.locator("#host-root.md-editor .cm-content")).toBeVisible();
+  await expect(page.locator("#unsaved-dialog")).toHaveCount(1);
+  expect(await page.evaluate(() => window.__editor.getText())).toBe("");
   expect(errors).toEqual([]);
 });

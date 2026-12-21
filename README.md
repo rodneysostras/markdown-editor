@@ -72,7 +72,7 @@ Objeto com cinco métodos assíncronos, validado por `assertPersistence` (export
 - `getDocument()` — `{ id, name, readOnly }` do documento atual.
 - `open(id)` — abre via persistência; resolve `true` se o documento existir.
 - `create(input)` — cria via persistência e retorna o `Document` (ou `null`).
-- `importFile(source)` — importa via `persistence.importLocalFile(source)` e retorna `{ document, reason }`.
+- `importFile(source)` — importa via `persistence.importLocalFile(source)` e retorna `{ document, reason }`. Rejeições de `open`, `create` e `importLocalFile` propagam pela Promise do controller; em `save`, falha de gravação mantém o texto e emite `save-status` `failed`.
 - `save()` — salva agora (Ctrl+S); em documento somente leitura, baixa o `.md`.
 - `flush()` — aguarda gravações pendentes e resolve `true` se estiver salvo.
 

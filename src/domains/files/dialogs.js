@@ -1,6 +1,6 @@
 import { byId, getRoot } from "../../app/dom.js";
 import { listen } from "../../app/lifecycle.js";
-import { state } from "../../app/state.js";
+import { currentGeneration, state } from "../../app/state.js";
 import {
   clearMissingRoute,
   closeInvalidShare,
@@ -43,6 +43,7 @@ async function handleDrop(event) {
   event.stopPropagation();
   if (state.dropBusy) return;
   state.dropBusy = true;
+  const gen = currentGeneration();
   try {
     const items = [...event.dataTransfer.items];
     const files = [...event.dataTransfer.files];
@@ -51,7 +52,7 @@ async function handleDrop(event) {
       typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
     await openDroppedFile(items, files, fsa);
   } finally {
-    state.dropBusy = false;
+    if (gen === currentGeneration()) state.dropBusy = false;
   }
 }
 

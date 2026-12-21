@@ -33,7 +33,7 @@
   max-width: 820px;
   margin: 0 auto;
   padding: 0px 32px;
-  min-height: calc(100% - var(--topbar-h));
+  min-height: 100%;
   box-sizing: border-box;
   caret-color: var(--caret);
 }

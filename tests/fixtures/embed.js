@@ -4,6 +4,7 @@ import { localPersistence } from "markdown-editor/storage/local";
 
 window.__localPersistence = localPersistence;
 window.__calls = [];
+window.__hooks = {};
 const docs = new Map();
 let nextId = 1;
 
@@ -22,6 +23,7 @@ const persistence = {
   },
   async save(doc, text) {
     window.__calls.push({ op: "save", id: doc.id, name: doc.name, text });
+    if (window.__hooks.save) await window.__hooks.save();
     const stored = docs.get(doc.id);
     if (!stored) return false;
     stored.text = text;
@@ -33,6 +35,7 @@ const persistence = {
   },
   async importLocalFile({ file = null } = {}) {
     window.__calls.push({ op: "importLocalFile" });
+    if (window.__hooks.importLocalFile) await window.__hooks.importLocalFile();
     if (!file) return { document: null, reason: "read" };
     const text = await file.text();
     return {

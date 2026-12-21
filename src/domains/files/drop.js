@@ -1,4 +1,4 @@
-import { state } from "../../app/state.js";
+import { currentGeneration, state } from "../../app/state.js";
 import { applyDocument } from "./documents.js";
 import { getPersistence } from "./persistence.js";
 import {
@@ -9,6 +9,7 @@ import {
 } from "./storage.js";
 
 async function resolveDroppedFile(items, files, fsa) {
+  const gen = currentGeneration();
   let handles = [];
   try {
     const handlePromises = fsa
@@ -16,9 +17,12 @@ async function resolveDroppedFile(items, files, fsa) {
       : [];
     handles = fsa ? await Promise.all(handlePromises) : [];
   } catch {
-    showWarning("Não foi possível abrir o arquivo");
+    if (gen === currentGeneration()) {
+      showWarning("Não foi possível abrir o arquivo");
+    }
     return null;
   }
+  if (gen !== currentGeneration()) return null;
   const count = fsa ? handles.length : files.length;
   if (count > 1) {
     showWarning("Solte um arquivo por vez");
@@ -55,14 +59,24 @@ async function confirmReplaceCurrent() {
 }
 
 export async function openDroppedFile(items, files, fsa) {
+  const gen = currentGeneration();
+  const stale = () => gen !== currentGeneration();
   const resolved = await resolveDroppedFile(items, files, fsa);
-  if (!resolved) return;
-  if (!(await confirmReplaceCurrent())) return;
+  if (!resolved || stale()) return;
+  if (!(await confirmReplaceCurrent()) || stale()) return;
   if (state.docId !== null && !(await flushSave())) return;
-  const result = await getPersistence().importLocalFile({
-    file: resolved.file,
-    handle: resolved.handle,
-  });
+  if (stale()) return;
+  let result;
+  try {
+    result = await getPersistence().importLocalFile({
+      file: resolved.file,
+      handle: resolved.handle,
+    });
+  } catch {
+    if (!stale()) showWarning("Não foi possível abrir o arquivo");
+    return;
+  }
+  if (stale()) return;
   if (result.reason === "permission") {
     showWarning("Permissão para salvar negada");
     return;

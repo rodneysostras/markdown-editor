@@ -1,6 +1,6 @@
 import { byId, getRoot } from "../../app/dom.js";
 import { listen } from "../../app/lifecycle.js";
-import { state } from "../../app/state.js";
+import { currentGeneration, state } from "../../app/state.js";
 import { downloadCurrent } from "./download.js";
 import { getPersistence } from "./persistence.js";
 import { cancelSaveTimer, showFileStatus, showWarning } from "./status.js";
@@ -20,15 +20,22 @@ export function scheduleSave() {
 
 export function runWrites() {
   if (state.writeLoop) return state.writeLoop;
+  const gen = currentGeneration();
   const loop = (async () => {
-    while (state.saveDirty && state.docId) {
+    while (state.saveDirty && state.docId && gen === currentGeneration()) {
       state.saveDirty = false;
       const docId = state.docId;
       const text = state.view.state.doc.toString();
-      const saved = await getPersistence().save(
-        { id: docId, name: state.fileName, readOnly: false },
-        text,
-      );
+      let saved = false;
+      try {
+        saved = await getPersistence().save(
+          { id: docId, name: state.fileName, readOnly: false },
+          text,
+        );
+      } catch {
+        saved = false;
+      }
+      if (gen !== currentGeneration()) break;
       if (!saved) {
         if (docId !== state.docId) continue;
         state.lastWriteFailed = true;
@@ -51,7 +58,7 @@ export function runWrites() {
     }
   })();
   state.writeLoop = loop.finally(() => {
-    state.writeLoop = null;
+    if (gen === currentGeneration()) state.writeLoop = null;
   });
   return state.writeLoop;
 }
@@ -64,6 +71,7 @@ function documentMatchesSaved() {
 }
 
 export async function flushSave() {
+  const gen = currentGeneration();
   if (!state.docId || state.readOnly) return false;
   if (state.saveTimer !== null) {
     cancelSaveTimer();
@@ -71,6 +79,7 @@ export async function flushSave() {
   }
   let retriedAfterFailure = false;
   while (
+    gen === currentGeneration() &&
     state.docId &&
     (state.saveDirty ||
       state.writeLoop !== null ||
@@ -95,12 +104,13 @@ export async function flushSave() {
       }
       await runWrites();
     }
+    if (gen !== currentGeneration()) return false;
     if (state.saveTimer !== null) {
       cancelSaveTimer();
       state.saveDirty = true;
     }
   }
-  return documentMatchesSaved();
+  return gen === currentGeneration() && documentMatchesSaved();
 }
 
 function nothingPending() {
@@ -123,6 +133,7 @@ function saveSettled() {
 }
 
 export async function saveNow() {
+  const gen = currentGeneration();
   if (state.docId !== null && !state.readOnly) {
     if (nothingPending()) {
       showFileStatus("Salvo");
@@ -135,10 +146,11 @@ export async function saveNow() {
     showFileStatus("Salvando…");
     if (!state.savingPromise) {
       state.savingPromise = flushSave().finally(() => {
-        state.savingPromise = null;
+        if (gen === currentGeneration()) state.savingPromise = null;
       });
     }
     await state.savingPromise;
+    if (gen !== currentGeneration()) return;
     if (saveSettled()) {
       state.lastWriteFailed = false;
       showFileStatus("Salvo");

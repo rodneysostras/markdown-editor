@@ -26,6 +26,14 @@ function defaultState() {
 
 export const state = defaultState();
 
+let generation = 0;
+
+export function currentGeneration() {
+  return generation;
+}
+
 export function resetState() {
+  state.unsavedResolve?.("cancel");
   Object.assign(state, defaultState());
+  generation++;
 }

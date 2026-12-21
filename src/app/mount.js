@@ -49,20 +49,24 @@ function resetContainer(container) {
   container.style.removeProperty("--tasks-w");
 }
 
+function teardown(container, added) {
+  cancelSaveTimer();
+  clearWarningTimer();
+  runCleanups();
+  clearEvents();
+  resetState();
+  for (const node of added) node.remove();
+  resetContainer(container);
+  setRoot(document);
+}
+
 function createController(container, added) {
   let destroyed = false;
   return {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      cancelSaveTimer();
-      clearWarningTimer();
-      runCleanups();
-      clearEvents();
-      resetState();
-      for (const node of added) node.remove();
-      resetContainer(container);
-      setRoot(document);
+      teardown(container, added);
     },
     on: onEvent,
     getText: () => (destroyed ? "" : (state.view?.state.doc.toString() ?? "")),
@@ -72,24 +76,33 @@ function createController(container, added) {
       readOnly: destroyed ? false : state.readOnly,
     }),
     async open(id) {
+      if (destroyed) return false;
       const doc = await getPersistence().open(id);
       if (!doc || destroyed) return false;
       applyDocument(doc);
       return true;
     },
     async create(input) {
+      if (destroyed) return null;
       const doc = await getPersistence().create(input);
       if (!doc || destroyed) return null;
       applyDocument(doc);
       return doc;
     },
     async importFile(source) {
+      if (destroyed) return { document: null, reason: "read" };
       const result = await getPersistence().importLocalFile(source);
       if (result.document && !destroyed) applyDocument(result.document);
       return result;
     },
-    save: saveNow,
-    flush: flushSave,
+    async save() {
+      if (destroyed) return;
+      await saveNow();
+    },
+    async flush() {
+      if (destroyed) return false;
+      return flushSave();
+    },
   };
 }
 
