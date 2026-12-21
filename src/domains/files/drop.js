@@ -1,7 +1,6 @@
 import { state } from "../../app/state.js";
 import { applyDocument } from "./documents.js";
 import { getPersistence } from "./persistence.js";
-import { appRouteUrl, setCurrentRoute, setHistoryUrl } from "./routes.js";
 import {
   askUnsaved,
   downloadCurrent,
@@ -74,11 +73,4 @@ export async function openDroppedFile(items, files, fsa) {
     return;
   }
   applyDocument(doc);
-  if (
-    doc.id &&
-    (location.protocol === "http:" || location.protocol === "https:")
-  ) {
-    setHistoryUrl(appRouteUrl(doc.id), "push");
-    setCurrentRoute(doc.id);
-  }
 }

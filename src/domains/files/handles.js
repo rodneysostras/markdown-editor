@@ -1,10 +1,4 @@
-import {
-  appRouteUrl,
-  isLocalRoute,
-  localRouteForName,
-  setCurrentRoute,
-  setHistoryUrl,
-} from "./routes.js";
+import { isLocalRoute, localRouteForName } from "./routes.js";
 
 export async function openHandleDb() {
   return new Promise((resolve, reject) => {
@@ -131,20 +125,6 @@ export async function routeForHandle(handle, preferredRoute = null) {
     if (!existing) return route;
     if (await sameEntry(handle, existing)) return route;
   }
-}
-
-export async function bindHandleToRoute(
-  handle,
-  { preferredRoute = null, history = "push" } = {},
-) {
-  const route = await routeForHandle(handle, preferredRoute);
-  if (!route) return null;
-  await persistHandle(route, handle);
-  if (location.protocol === "http:" || location.protocol === "https:") {
-    setHistoryUrl(appRouteUrl(route), history);
-  }
-  setCurrentRoute(route);
-  return route;
 }
 
 export async function requestFilePermission(handle) {

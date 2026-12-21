@@ -1,13 +1,7 @@
 import { state } from "../../app/state.js";
 import { applyDocument, closeNotFound } from "./documents.js";
 import { getPersistence } from "./persistence.js";
-import {
-  appRouteUrl,
-  localRouteForName,
-  routeFromHash,
-  setCurrentRoute,
-  setHistoryUrl,
-} from "./routes.js";
+import { localRouteForName, routeFromHash } from "./routes.js";
 import { showWarning } from "./storage.js";
 
 async function pickLocalHandle() {
@@ -58,11 +52,4 @@ export async function locateMissingFile() {
   }
   closeNotFound();
   applyDocument(doc);
-  if (
-    doc.id &&
-    (location.protocol === "http:" || location.protocol === "https:")
-  ) {
-    setHistoryUrl(appRouteUrl(doc.id), "push");
-    setCurrentRoute(doc.id);
-  }
 }

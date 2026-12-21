@@ -1,9 +1,11 @@
 import net from "node:net";
 import { expect, test } from "@playwright/test";
 import { createServer } from "vite";
+import { disableFsa, dropFile } from "./helpers.js";
 
 let vite;
 let fixtureUrl;
+let localFixtureUrl;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -35,6 +37,7 @@ test.beforeAll(async () => {
   });
   await vite.listen();
   fixtureUrl = `http://localhost:${port}/tests/fixtures/embed.html`;
+  localFixtureUrl = `http://localhost:${port}/tests/fixtures/embed-local.html`;
 });
 
 test.afterAll(async () => {
@@ -256,5 +259,44 @@ test("3. destroy limpa DOM, cancela timers e permite remontar", async ({
     ),
   ).toMatchObject({ id: created.id, text: "# B!" });
   expect(page.url()).toBe(`${fixtureUrl}#/host/route`);
+  expect(errors).toEqual([]);
+});
+
+test("4. mount local oculta compartilhar e drop sem FSA não altera URL", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${localFixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  await expect(page.locator("#share")).toBeHidden();
+  await disableFsa(page);
+  await dropFile(page, "nota.md", "# RO");
+  await expect(page.locator(".md-editor #status")).toHaveText(
+    "nota.md · Somente leitura",
+  );
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# RO");
+  expect(page.url()).toBe(`${localFixtureUrl}#/host/route`);
+  expect(await page.evaluate(() => location.hash)).toBe("#/host/route");
+  expect(errors).toEqual([]);
+});
+
+test("5. controller.open com persistência customizada não altera URL", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${fixtureUrl}#/host/route`);
+  await expect(page.locator(".md-editor .cm-content")).toBeVisible();
+  const first = await page.evaluate(() =>
+    window.__editor.create({ name: "a.md", text: "# A" }),
+  );
+  await page.evaluate(() =>
+    window.__editor.create({ name: "b.md", text: "# B" }),
+  );
+  expect(
+    await page.evaluate((id) => window.__editor.open(id), first.id),
+  ).toBe(true);
+  await expect(page.locator(".md-editor .cm-line").first()).toHaveText("# A");
+  expect(page.url()).toBe(`${fixtureUrl}#/host/route`);
+  expect(await page.evaluate(() => location.hash)).toBe("#/host/route");
   expect(errors).toEqual([]);
 });
