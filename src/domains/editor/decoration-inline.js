@@ -1,4 +1,6 @@
 import { Decoration } from "@codemirror/view";
+import { colorFromCode } from "./color.js";
+import { ColorCodeWidget } from "./github-widgets.js";
 import { ImageWidget } from "./inline-widgets.js";
 
 function decorateHeading(ctx, node, level) {
@@ -42,6 +44,17 @@ function decorateInlineCode(ctx, node) {
     .childrenOf(node)
     .filter((child) => child.name === "CodeMark");
   if (marks.length < 2) return false;
+  const inner = ctx.doc.sliceString(marks[0].to, marks[marks.length - 1].from);
+  const css = colorFromCode(inner);
+  if (css && !ctx.intersectsHidden(node.from, node.to)) {
+    ctx.ranges.push(
+      Decoration.replace({ widget: new ColorCodeWidget(inner, css) }).range(
+        node.from,
+        node.to,
+      ),
+    );
+    return false;
+  }
   for (const m of marks) ctx.hide(m.from, m.to);
   ctx.mark(marks[0].to, marks[marks.length - 1].from, "cm-inline-code");
   return false;
@@ -50,21 +63,22 @@ function decorateInlineCode(ctx, node) {
 function decorateLink(ctx, node) {
   if (ctx.alertMarkers.some((m) => node.from >= m.from && node.to <= m.to))
     return false;
-  if (ctx.touches(node.from, node.to)) {
-    ctx.mark(node.from, node.to, "cm-link");
-    return false;
-  }
   const children = ctx.childrenOf(node);
   const linkMarks = children.filter((child) => child.name === "LinkMark");
-  if (linkMarks.length < 2) return false;
-  const labelFrom = linkMarks[0].to;
-  const labelTo = linkMarks[1].from;
+  const labelFrom = linkMarks.length >= 2 ? linkMarks[0].to : node.from;
+  const labelTo = linkMarks.length >= 2 ? linkMarks[1].from : node.from;
   const label = ctx.doc.sliceString(labelFrom, labelTo);
   const hasTarget =
     linkMarks.length >= 3 ||
     children.some(
       (child) => child.name === "URL" || child.name === "LinkLabel",
     );
+  if (!hasTarget && label.startsWith("^")) return false;
+  if (ctx.touches(node.from, node.to)) {
+    ctx.mark(node.from, node.to, "cm-link");
+    return false;
+  }
+  if (linkMarks.length < 2) return false;
   if (!label || !hasTarget) return false;
   ctx.hide(node.from, labelFrom);
   ctx.hide(labelTo, node.to);
@@ -132,6 +146,5 @@ export function createInlineHandlers(ctx) {
     SetextHeading1: () => false,
     SetextHeading2: () => false,
     HTMLBlock: () => false,
-    HTMLTag: () => false,
   };
 }

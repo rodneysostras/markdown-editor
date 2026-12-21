@@ -70,7 +70,7 @@ test("células renderizam inline markdown sem links navegáveis", async ({ page 
   expect(errors).toEqual([]);
 });
 
-test("alinhamento de colunas aplica textAlign em th e td", async ({ page }) => {
+test("alinhamento de colunas aplica textAlign em td e header fica centralizado", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
   await setDoc(page, "| a | b | c |\n| :--- | :---: | ---: |\n| 1 | 2 | 3 |");
@@ -79,10 +79,12 @@ test("alinhamento de colunas aplica textAlign em th e td", async ({ page }) => {
   await expect(table).toHaveCount(1);
   const expected = ["left", "center", "right"];
   for (let i = 0; i < 3; i++) {
-    const thAlign = await table.locator("thead th").nth(i).evaluate((el) => el.style.textAlign);
-    const tdAlign = await table.locator("tbody td").nth(i).evaluate((el) => el.style.textAlign);
-    expect(thAlign).toBe(expected[i]);
-    expect(tdAlign).toBe(expected[i]);
+    const th = table.locator("thead th").nth(i);
+    const td = table.locator("tbody td").nth(i);
+    expect(await th.evaluate((el) => getComputedStyle(el).textAlign)).toBe("center");
+    expect(await th.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
+    expect(await th.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    expect(await td.evaluate((el) => el.style.textAlign)).toBe(expected[i]);
   }
   expect(errors).toEqual([]);
 });

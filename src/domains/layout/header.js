@@ -7,11 +7,13 @@ const outlineToggle = document.getElementById("outline-toggle");
 const docCount = document.getElementById("doc-count");
 const copyButtonEl = document.getElementById("copy");
 const shareButtonEl = document.getElementById("share");
+const docsLinkEl = document.getElementById("docs-link");
 const tasksNav = document.getElementById("tasks");
 const tasksToggle = document.getElementById("tasks-toggle");
 let docCountWidth = 0;
 let copyWidth = 0;
 let shareButtonWidth = 28;
+let docsLinkWidth = 28;
 let outlineToggleWidth = 28;
 let tasksToggleWidth = 28;
 
@@ -30,6 +32,9 @@ export function measureHeaderParts() {
   }
   if (getComputedStyle(shareButtonEl).display !== "none") {
     shareButtonWidth = shareButtonEl.getBoundingClientRect().width;
+  }
+  if (getComputedStyle(docsLinkEl).display !== "none") {
+    docsLinkWidth = docsLinkEl.getBoundingClientRect().width;
   }
 }
 
@@ -64,12 +69,24 @@ function updateToggleClasses(headerWidth, outlineOpen, tasksOpen) {
   return compact;
 }
 
+function compactShareRowWidth() {
+  return (
+    8 +
+    4 +
+    outlineToggleWidth +
+    shareButtonWidth +
+    8 +
+    docsLinkWidth +
+    8 +
+    tasksToggleWidth
+  );
+}
+
 function updateActionVisibility(vw, headerWidth, compact) {
-  const shareMinWidth = compact
-    ? 8 + 4 + outlineToggleWidth + shareButtonWidth + 8 + tasksToggleWidth
-    : 0;
+  const shareMinWidth = compact ? compactShareRowWidth() : 0;
   const showShare = !compact || headerWidth >= shareMinWidth;
   shareButtonEl.style.display = showShare ? "" : "none";
+  docsLinkEl.style.display = showShare ? "" : "none";
   const minWidth =
     52 +
     160 +
@@ -79,6 +96,8 @@ function updateActionVisibility(vw, headerWidth, compact) {
     copyWidth +
     8 +
     shareButtonWidth +
+    8 +
+    docsLinkWidth +
     8 +
     tasksToggleWidth +
     16;
@@ -92,6 +111,8 @@ function updateActionVisibility(vw, headerWidth, compact) {
       8 +
       shareButtonWidth +
       8 +
+      docsLinkWidth +
+      8 +
       tasksToggleWidth
     : outlineToggleWidth +
       28 +
@@ -100,6 +121,8 @@ function updateActionVisibility(vw, headerWidth, compact) {
       copyWidth +
       8 +
       shareButtonWidth +
+      8 +
+      docsLinkWidth +
       8 +
       tasksToggleWidth;
   copyButtonEl.style.display =

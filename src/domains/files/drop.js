@@ -11,6 +11,7 @@ import {
   cancelSaveTimer,
   downloadCurrent,
   flushSave,
+  hasUnsavedChanges,
   showFileStatus,
   showWarning,
 } from "./storage.js";
@@ -48,7 +49,8 @@ async function resolveDroppedFile(items, files, fsa) {
 }
 
 async function confirmReplaceCurrent() {
-  if (state.fileHandle === null && state.view.state.doc.length > 0) {
+  if (state.frozen) return true;
+  if (state.fileHandle === null && hasUnsavedChanges()) {
     const choice = await askUnsaved();
     if (choice === "cancel") return false;
     if (choice === "save") {
@@ -113,6 +115,7 @@ export async function openDroppedFile(items, files, fsa) {
   if (!fsa) setCurrentRoute(null);
   state.fileName = name;
   state.readOnly = !fsa;
+  state.frozen = false;
   const doc = text.replace(/\r\n?/g, "\n");
   setDroppedDocument(doc);
   if (

@@ -172,6 +172,28 @@ test("10. Esc fecha o diálogo e cancela a abertura", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("10b. Cancelar no diálogo mantém o documento e não abre o arquivo", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await replaceDoc(page, "texto atual");
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await dropFile(page, "notas.md", "# Arquivo");
+  await expect(dialog(page)).toBeVisible();
+  await expect(page.locator("#unsaved-cancel")).toHaveText("Cancelar");
+  await expect(page.locator("#unsaved-save")).toHaveText("Salvar (.md)");
+  await expect(page.locator("#unsaved-discard")).toHaveText("Abrir arquivo");
+  await page.locator("#unsaved-cancel").click();
+  await expect(dialog(page)).toBeHidden();
+  await page.locator(".cm-content").click();
+  expect(await copyAll(page)).toBe("texto atual");
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  await page.waitForTimeout(200);
+  expect(downloads).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test("11. drop durante diálogo aberto é ignorado", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
@@ -219,19 +241,37 @@ test("13. fallback sem FSA abre somente leitura e não grava", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test("14. fallback somente leitura ainda pergunta antes de trocar de conteúdo", async ({ page }) => {
+test("14. fallback somente leitura sem edição troca sem diálogo", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);
+  await installDropStub(page);
   await disableFsa(page);
   await dropFile(page, "notas.md", "# RO");
   await expect(status(page)).toHaveText("notas.md · Somente leitura");
+  await dropFile(page, "outro.md", "# Outro");
+  await expect(dialog(page)).toBeHidden();
+  await expect(status(page)).toHaveText("outro.md · Somente leitura");
+  expect(await copyAll(page)).toBe("# Outro");
+  expect(errors).toEqual([]);
+});
+
+test("14b. fallback somente leitura editado pergunta e Salvar baixa a edição", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  await installDropStub(page);
+  await disableFsa(page);
+  await dropFile(page, "notas.md", "# RO");
+  await expect(status(page)).toHaveText("notas.md · Somente leitura");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("!");
   await dropFile(page, "outro.md", "# Outro");
   await expect(dialog(page)).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#unsaved-save").click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("notas.md");
-  expect(await readFile(await download.path(), "utf8")).toBe("# RO");
+  expect(await readFile(await download.path(), "utf8")).toBe("# RO!");
   await expect(status(page)).toHaveText("outro.md · Somente leitura");
   expect(await copyAll(page)).toBe("# Outro");
   expect(errors).toEqual([]);

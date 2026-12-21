@@ -624,9 +624,15 @@ test("10. overlay pequeno mantém largura arrastada e limita a exibição", asyn
   expect(firstTaskItemY).toBeLessThan(48);
   const toggleBox = await expectInOverlayHeader(toggleTasks(page));
   const copy = copyButton(page);
-  await expect(copy).toBeVisible();
-  const copyBox = await expectInOverlayHeader(copy);
-  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(toggleBox.x);
+  const share = page.locator("#share");
+  const docs = page.locator("#docs-link");
+  await expect(copy).toBeHidden();
+  await expect(share).toBeVisible();
+  await expect(docs).toBeVisible();
+  const shareBox = await expectInOverlayHeader(share);
+  const docsBox = await expectInOverlayHeader(docs);
+  expect(shareBox.x + shareBox.width).toBeLessThanOrEqual(docsBox.x);
+  expect(docsBox.x + docsBox.width).toBeLessThanOrEqual(toggleBox.x);
   expect(await editorMargins(page)).toEqual({ left: "0px", right: "0px" });
   let contentBox = await content.boundingBox();
   expectNear(contentBox.width, 760, 3);

@@ -2,6 +2,7 @@ import { WidgetType } from "@codemirror/view";
 import { buildCodeBlock, renderMermaidInto } from "./mermaid.js";
 
 function revealBlockSource(view, el) {
+  if (view.state.readOnly) return;
   const pos = view.posAtDOM(el);
   if (pos != null) {
     view.dispatch({ selection: { anchor: pos + 1 }, scrollIntoView: true });

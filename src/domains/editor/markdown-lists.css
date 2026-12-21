@@ -1,0 +1,53 @@
+.cm-bullet {
+  display: inline-block;
+  width: 1ch;
+  color: var(--md-muted);
+}
+
+.cm-line.cm-list-depth-2 {
+  padding-left: 24px;
+}
+.cm-line.cm-list-depth-3 {
+  padding-left: 48px;
+}
+.cm-line.cm-list-depth-4 {
+  padding-left: 72px;
+}
+.cm-line.cm-list-depth-5 {
+  padding-left: 96px;
+}
+.cm-line.cm-list-depth-6 {
+  padding-left: 120px;
+}
+.cm-list-number {
+  color: var(--md-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-task-checkbox {
+  appearance: none;
+  width: var(--md-checkbox-size);
+  height: var(--md-checkbox-size);
+  border: 1px solid var(--md-checkbox-border);
+  border-radius: var(--md-checkbox-radius);
+  background: var(--md-checkbox-bg);
+  vertical-align: middle;
+  margin: 0 6px 2px 0;
+  cursor: pointer;
+}
+.cm-task-checkbox:checked {
+  border-color: var(--md-checkbox-checked-bg);
+  background-color: var(--md-checkbox-checked-bg);
+  background-image: var(--md-checkbox-check-image);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: var(--md-checkbox-check-size);
+}
+.cm-task-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cm-task-checkbox:disabled {
+  opacity: 1;
+  cursor: default;
+}

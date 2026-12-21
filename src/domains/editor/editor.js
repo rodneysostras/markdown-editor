@@ -1,5 +1,10 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from "@codemirror/commands";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { state } from "../../app/state.js";
 import {
@@ -9,6 +14,7 @@ import {
   setEditorFocused,
 } from "./editor-state.js";
 import { livePreview } from "./live-preview.js";
+import { githubMarkdown } from "./markdown-language.js";
 import { bumpMermaidEpoch } from "./mermaid.js";
 
 let pointerDown = false;
@@ -39,7 +45,24 @@ window.addEventListener("blur", () => {
 
 export let editorExtensions = [];
 
+const frozenCompartment = new Compartment();
+const FROZEN_EXTENSIONS = [
+  EditorState.readOnly.of(true),
+  EditorView.editable.of(false),
+];
+
+export function setEditorFrozen(view, frozen) {
+  view.dispatch({
+    effects: [
+      frozenCompartment.reconfigure(frozen ? FROZEN_EXTENSIONS : []),
+      setEditorFocused.of(false),
+      refreshPreview.of(null),
+    ],
+  });
+}
+
 function focusHandler(_event, view) {
+  if (view.state.readOnly) return;
   if (!view.state.field(editorFocused)) {
     view.dispatch({
       effects: pointerDown
@@ -57,13 +80,10 @@ function blurHandler(_event, view) {
 export function initEditor({ onDocChange = () => {} } = {}) {
   editorExtensions = [
     history(),
-    keymap.of([...defaultKeymap, ...historyKeymap]),
-    markdown({
-      base: markdownLanguage,
-      addKeymap: false,
-      pasteURLAsLink: false,
-    }),
+    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+    githubMarkdown,
     editorFocused,
+    frozenCompartment.of([]),
     EditorView.domEventHandlers({
       focus: focusHandler,
       blur: blurHandler,

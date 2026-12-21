@@ -400,6 +400,71 @@ test("5. alternar checkbox grava no markdown", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("5b. checkbox maior e arrastar tarefa reordena o markdown", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const text = "# A\n- [ ] um\n- [ ] dois\n- [ ] tres\n\nfim";
+  await replaceDoc(page, text);
+  const nav = tasks(page);
+  await toggleTasks(page).click();
+  await expect(nav.locator(".tasks-item")).toHaveText(["um", "dois", "tres"]);
+
+  const boxStyle = await taskCheckbox(page, "um").evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { width: s.width, height: s.height, appearance: s.appearance, radius: s.borderRadius };
+  });
+  expect(boxStyle).toEqual({
+    width: "20px",
+    height: "20px",
+    appearance: "none",
+    radius: "4px",
+  });
+
+  const handle = taskRow(page, "um").locator(".tasks-drag-handle");
+  expect(await handle.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  await taskRow(page, "um").hover();
+  await expect
+    .poll(() => handle.evaluate((el) => getComputedStyle(el).opacity))
+    .toBe("0.35");
+
+  await taskRow(page, "tres")
+    .locator(".tasks-drag-handle")
+    .dragTo(taskRow(page, "um"), { targetPosition: { x: 40, y: 2 } });
+  await expect(nav.locator(".tasks-item")).toHaveText(["tres", "um", "dois"]);
+  expect(await copyViaButton(page)).toBe("# A\n- [ ] tres\n- [ ] um\n- [ ] dois\n\nfim");
+
+  const target = taskRow(page, "dois");
+  const targetBox = await target.boundingBox();
+  await taskRow(page, "tres")
+    .locator(".tasks-drag-handle")
+    .dragTo(target, { targetPosition: { x: 40, y: targetBox.height - 2 } });
+  await expect(nav.locator(".tasks-item")).toHaveText(["um", "dois", "tres"]);
+  expect(await copyViaButton(page)).toBe(text);
+  expect(errors).toEqual([]);
+});
+
+test("5c. checkbox e alça ficam centralizados quando o texto quebra em várias linhas", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openEditor(page);
+  const label = Array.from({ length: 24 }, (_, i) => `palavra${i + 1}`).join(" ");
+  await replaceDoc(page, `- [ ] ${label}`);
+  await toggleTasks(page).click();
+  const row = tasks(page).locator(".tasks-row").first();
+  const item = row.locator("button.tasks-item");
+  const checkbox = row.locator("input.tasks-checkbox");
+  const handle = row.locator(".tasks-drag-handle");
+  expect((await item.boundingBox()).height).toBeGreaterThan(40);
+  const centerY = (box) => box.y + box.height / 2;
+  const rowBox = await row.boundingBox();
+  const itemBox = await item.boundingBox();
+  const checkboxBox = await checkbox.boundingBox();
+  const handleBox = await handle.boundingBox();
+  expect(Math.abs(centerY(checkboxBox) - centerY(rowBox))).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(centerY(handleBox) - centerY(rowBox))).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(centerY(checkboxBox) - centerY(itemBox))).toBeLessThanOrEqual(1.5);
+  expect(errors).toEqual([]);
+});
+
 test("6. foco permanece no checkbox e sequência sem refocar o editor", async ({ page }) => {
   const errors = collectErrors(page);
   await openEditor(page);

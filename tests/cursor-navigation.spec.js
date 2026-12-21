@@ -162,7 +162,7 @@ test("4. clique em link não reflui o parágrafo e mantém o cursor no ponto cli
   await replaceDoc(page, LINK_DOC);
   const firstLine = page.locator(".cm-line").first();
   const initialBox = await firstLine.boundingBox();
-  expect(Math.round(initialBox.height)).toBe(26);
+  expect(Math.round(initialBox.height)).toBe(24);
 
   let point = await wordPoint(page, "site");
   await page.mouse.click(point.x, point.y);
@@ -217,7 +217,7 @@ test("6. teclado volta a atualizar o preview congelado pelo clique", async ({ pa
   const point = await wordPoint(page, "site");
   await page.mouse.click(point.x, point.y);
   await expect(firstLine).not.toContainText("https://example.com");
-  expect(Math.round((await firstLine.boundingBox()).height)).toBe(26);
+  expect(Math.round((await firstLine.boundingBox()).height)).toBe(24);
 
   await page.keyboard.press("ArrowRight");
   await expect(firstLine).toContainText("https://example.com");

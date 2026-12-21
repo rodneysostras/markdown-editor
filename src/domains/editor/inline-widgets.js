@@ -10,14 +10,19 @@ const ALERT_ICON_PATHS = {
 };
 
 export class AlertTitleWidget extends WidgetType {
-  constructor(typeUpper, label) {
+  constructor(typeUpper, label, readOnly = false) {
     super();
     this.typeUpper = typeUpper;
     this.label = label;
+    this.readOnly = readOnly;
   }
 
   eq(other) {
-    return other.typeUpper === this.typeUpper && other.label === this.label;
+    return (
+      other.typeUpper === this.typeUpper &&
+      other.label === this.label &&
+      other.readOnly === this.readOnly
+    );
   }
 
   ignoreEvent() {
@@ -28,12 +33,15 @@ export class AlertTitleWidget extends WidgetType {
     const typeLower = this.typeUpper.toLowerCase();
     const title = document.createElement("span");
     title.className = `cm-alert-title cm-alert-title-${typeLower}`;
-    title.addEventListener("click", () => {
-      const pos = view.posAtDOM(title);
-      if (pos == null) return;
-      view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
-      view.focus();
-    });
+    if (!view.state.readOnly) {
+      title.addEventListener("click", () => {
+        if (view.state.readOnly) return;
+        const pos = view.posAtDOM(title);
+        if (pos == null) return;
+        view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+        view.focus();
+      });
+    }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "cm-alert-icon");
     svg.setAttribute("width", "16");
@@ -71,15 +79,22 @@ export class ImageWidget extends WidgetType {
   }
 }
 
+const BULLET_MARKERS = ["•", "◦", "▪"];
+
 export class BulletWidget extends WidgetType {
+  constructor(depth = 1) {
+    super();
+    this.depth = Math.max(0, Math.min(depth - 1, BULLET_MARKERS.length - 1));
+  }
+
   eq(other) {
-    return other instanceof BulletWidget;
+    return other instanceof BulletWidget && other.depth === this.depth;
   }
 
   toDOM() {
     const span = document.createElement("span");
     span.className = "cm-bullet";
-    span.textContent = "•";
+    span.textContent = BULLET_MARKERS[this.depth];
     return span;
   }
 }
@@ -97,14 +112,19 @@ export class HrWidget extends WidgetType {
 }
 
 export class TaskCheckboxWidget extends WidgetType {
-  constructor(checked, pos) {
+  constructor(checked, pos, readOnly = false) {
     super();
     this.checked = checked;
     this.pos = pos;
+    this.readOnly = readOnly;
   }
 
   eq(other) {
-    return other.checked === this.checked && other.pos === this.pos;
+    return (
+      other.checked === this.checked &&
+      other.pos === this.pos &&
+      other.readOnly === this.readOnly
+    );
   }
 
   ignoreEvent() {
@@ -112,24 +132,29 @@ export class TaskCheckboxWidget extends WidgetType {
   }
 
   toDOM(view) {
+    const readOnly = view.state.readOnly;
     const input = document.createElement("input");
     input.type = "checkbox";
     input.className = "cm-task-checkbox";
     input.setAttribute("aria-label", "Tarefa concluída");
     input.checked = this.checked;
-    input.addEventListener("mousedown", (event) => event.preventDefault());
-    input.addEventListener("click", () => {
-      const pos = view.posAtDOM(input);
-      if (pos == null) return;
-      const current = view.state.doc.sliceString(pos, pos + 3);
-      view.dispatch({
-        changes: {
-          from: pos,
-          to: pos + 3,
-          insert: current === "[ ]" ? "[x]" : "[ ]",
-        },
+    input.disabled = readOnly;
+    if (!readOnly) {
+      input.addEventListener("mousedown", (event) => event.preventDefault());
+      input.addEventListener("click", () => {
+        if (view.state.readOnly) return;
+        const pos = view.posAtDOM(input);
+        if (pos == null) return;
+        const current = view.state.doc.sliceString(pos, pos + 3);
+        view.dispatch({
+          changes: {
+            from: pos,
+            to: pos + 3,
+            insert: current === "[ ]" ? "[x]" : "[ ]",
+          },
+        });
       });
-    });
+    }
     return input;
   }
 }

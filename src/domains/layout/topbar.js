@@ -1,8 +1,17 @@
 import { state } from "../../app/state.js";
-import { appRouteUrl, sharedRouteForText } from "../files/routes.js";
+import { askDocsNavigation } from "../files/docs-confirm.js";
+import { downloadCurrent } from "../files/download.js";
+import {
+  appRouteUrl,
+  getCurrentRoute,
+  isDocsRoute,
+  sharedRouteForText,
+} from "../files/routes.js";
 import { showWarning } from "../files/status.js";
+import { hasUnsavedChanges } from "../files/storage.js";
 
 const copyButtonEl = document.getElementById("copy");
+const docsLinkEl = document.getElementById("docs-link");
 const shareButtonEl = document.getElementById("share");
 const shareTooltip = document.getElementById("share-tooltip");
 const shareLimitDialog = document.getElementById("share-limit-dialog");
@@ -82,7 +91,30 @@ async function shareDocument() {
   }
 }
 
+async function openDocs(event) {
+  if (
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  if (isDocsRoute(getCurrentRoute())) return;
+  if (state.fileHandle !== null || !hasUnsavedChanges()) return;
+  event.preventDefault();
+  if (state.docsResolve) return;
+  const choice = await askDocsNavigation();
+  if (choice === "cancel") return;
+  if (choice === "download") {
+    downloadCurrent(state.fileName || "markdown.md");
+    showWarning("Download iniciado");
+  }
+  location.assign(docsLinkEl.href);
+}
+
 export function initTopbar() {
   copyButtonEl.addEventListener("click", copyDocument);
   shareButtonEl.addEventListener("click", shareDocument);
+  docsLinkEl.addEventListener("click", openDocs);
 }
