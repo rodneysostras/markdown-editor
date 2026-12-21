@@ -6,6 +6,8 @@ import {
   openRoute,
   openSharedRoute,
 } from "../domains/files/documents.js";
+import { localPersistence } from "../domains/files/local-persistence.js";
+import { setPersistence } from "../domains/files/persistence.js";
 import { isSharedRoute, readStartupRoute } from "../domains/files/routes.js";
 import { initStorage } from "../domains/files/storage.js";
 import {
@@ -26,6 +28,7 @@ document.body.classList.add("md-editor");
 document.body.insertAdjacentHTML("beforeend", editorTemplate);
 setRoot(document.body);
 
+setPersistence(localPersistence);
 initEditor({ onDocChange: onDocumentChange });
 initLayout();
 initOutline();

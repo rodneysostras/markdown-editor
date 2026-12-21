@@ -2,10 +2,11 @@ import { byId, getRoot } from "../../app/dom.js";
 import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import { downloadCurrent } from "./download.js";
+import { getPersistence } from "./persistence.js";
 import { cancelSaveTimer, showFileStatus, showWarning } from "./status.js";
 
 export function scheduleSave() {
-  if (!state.fileHandle || state.readOnly) return;
+  if (!state.docId || state.readOnly) return;
   showFileStatus("Salvando…");
   cancelSaveTimer();
   const token = state.saveToken;
@@ -17,38 +18,25 @@ export function scheduleSave() {
   }, 500);
 }
 
-async function writeHandleText(handle, text) {
-  let w = null;
-  try {
-    w = await handle.createWritable();
-    await w.write(text);
-    await w.close();
-    return true;
-  } catch {
-    if (w) {
-      try {
-        await w.abort?.();
-      } catch {}
-    }
-    return false;
-  }
-}
-
 export function runWrites() {
   if (state.writeLoop) return state.writeLoop;
   const loop = (async () => {
-    while (state.saveDirty && state.fileHandle) {
+    while (state.saveDirty && state.docId) {
       state.saveDirty = false;
-      const handle = state.fileHandle;
+      const docId = state.docId;
       const text = state.view.state.doc.toString();
-      if (!(await writeHandleText(handle, text))) {
-        if (handle !== state.fileHandle) continue;
+      const saved = await getPersistence().save(
+        { id: docId, name: state.fileName, readOnly: false },
+        text,
+      );
+      if (!saved) {
+        if (docId !== state.docId) continue;
         state.lastWriteFailed = true;
         state.saveDirty = false;
         showFileStatus("Falha ao salvar");
         break;
       }
-      if (handle !== state.fileHandle) continue;
+      if (docId !== state.docId) continue;
       state.lastSavedText = text;
       state.lastWriteFailed = false;
       if (
@@ -76,14 +64,14 @@ function documentMatchesSaved() {
 }
 
 export async function flushSave() {
-  if (!state.fileHandle || state.readOnly) return false;
+  if (!state.docId || state.readOnly) return false;
   if (state.saveTimer !== null) {
     cancelSaveTimer();
     state.saveDirty = true;
   }
   let retriedAfterFailure = false;
   while (
-    state.fileHandle &&
+    state.docId &&
     (state.saveDirty ||
       state.writeLoop !== null ||
       !documentMatchesSaved() ||
@@ -135,7 +123,7 @@ function saveSettled() {
 }
 
 export async function saveNow() {
-  if (state.fileHandle !== null && !state.readOnly) {
+  if (state.docId !== null && !state.readOnly) {
     if (nothingPending()) {
       showFileStatus("Salvo");
       return;

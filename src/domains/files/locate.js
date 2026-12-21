@@ -1,12 +1,14 @@
 import { state } from "../../app/state.js";
+import { applyDocument, closeNotFound } from "./documents.js";
+import { getPersistence } from "./persistence.js";
 import {
-  applyRouteDocument,
-  closeNotFound,
-  openNotFound,
-} from "./documents.js";
-import { bindHandleToRoute, readHandleText } from "./handles.js";
-import { localRouteForName, routeFromHash } from "./routes.js";
-import { resetToEmptyDocument, showWarning } from "./storage.js";
+  appRouteUrl,
+  localRouteForName,
+  routeFromHash,
+  setCurrentRoute,
+  setHistoryUrl,
+} from "./routes.js";
+import { showWarning } from "./storage.js";
 
 async function pickLocalHandle() {
   if (typeof window.showOpenFilePicker !== "function") {
@@ -45,19 +47,22 @@ export async function locateMissingFile() {
   const handle = await pickLocalHandle();
   if (!handle) return;
   const sameName = localRouteForName(handle.name) === route;
-  const bound = await bindHandleToRoute(handle, {
-    preferredRoute: sameName ? route : null,
+  const result = await getPersistence().importLocalFile({
+    handle,
+    preferredId: sameName ? route : null,
   });
-  if (!bound) {
+  const doc = result.document;
+  if (!doc) {
     showWarning("Não foi possível abrir o arquivo");
     return;
   }
   closeNotFound();
-  const read = await readHandleText(handle);
-  if (read.text === null) {
-    resetToEmptyDocument();
-    openNotFound(bound);
-    return;
+  applyDocument(doc);
+  if (
+    doc.id &&
+    (location.protocol === "http:" || location.protocol === "https:")
+  ) {
+    setHistoryUrl(appRouteUrl(doc.id), "push");
+    setCurrentRoute(doc.id);
   }
-  applyRouteDocument(handle, bound, read.text);
 }

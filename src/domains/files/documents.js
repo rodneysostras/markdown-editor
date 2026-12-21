@@ -11,7 +11,7 @@ import {
   openInvalidShare,
   openNotFound,
 } from "./dialog-controls.js";
-import { getHandle, readHandleText } from "./handles.js";
+import { getPersistence } from "./persistence.js";
 import {
   appRouteUrl,
   decodeSharedRoute,
@@ -40,16 +40,16 @@ export {
 } from "./dialog-controls.js";
 export { openDroppedFile } from "./drop.js";
 
-export function applyRouteDocument(handle, route, text) {
+export function applyDocument(doc) {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = handle;
-  state.fileName = handle.name;
-  state.readOnly = false;
-  setCurrentRoute(route);
-  loadEditorDocument(text);
-  showFileStatus("Salvo");
+  state.docId = doc.id;
+  state.fileName = doc.name;
+  state.readOnly = doc.readOnly;
+  setCurrentRoute(doc.id ?? null);
+  loadEditorDocument(doc.text);
+  showFileStatus(doc.readOnly ? "Somente leitura" : "Salvo");
 }
 
 export function showSharedStatus() {
@@ -65,7 +65,7 @@ export function applySharedDocument(route, text) {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = null;
+  state.docId = null;
   state.fileName = "";
   state.readOnly = true;
   setCurrentRoute(route);
@@ -87,21 +87,14 @@ export function openSharedRoute(route) {
 }
 
 export async function openRoute(route, token = state.navigationToken) {
-  const handle = await getHandle(route);
+  const doc = await getPersistence().open(route);
   if (token !== state.navigationToken) return false;
-  if (!handle) {
+  if (!doc) {
     resetToEmptyDocument();
     openNotFound(route);
     return false;
   }
-  const read = await readHandleText(handle);
-  if (token !== state.navigationToken) return false;
-  if (read.text === null) {
-    resetToEmptyDocument();
-    openNotFound(route);
-    return false;
-  }
-  applyRouteDocument(handle, route, read.text);
+  applyDocument(doc);
   return true;
 }
 
@@ -115,7 +108,7 @@ export function restoreRouteUrl() {
 export async function handlePopState(token) {
   const route = routeFromHash();
   if (route && route === getCurrentRoute()) return;
-  if (state.fileHandle && !state.readOnly) {
+  if (state.docId && !state.readOnly) {
     const ok = await flushSave();
     if (token !== state.navigationToken) return;
     if (!ok) {
@@ -158,6 +151,6 @@ export function onDocumentChange() {
   renderTasks();
   updateDocCount();
   if (state.openingFile) return;
-  if (state.fileHandle) scheduleSave();
+  if (state.docId) scheduleSave();
   else if (isSharedRoute(getCurrentRoute())) showSharedStatus();
 }

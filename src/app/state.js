@@ -3,7 +3,7 @@ function defaultState() {
     view: null,
     currentRoute: null,
     handledHref: location.href,
-    fileHandle: null,
+    docId: null,
     fileName: "",
     readOnly: false,
     openingFile: false,

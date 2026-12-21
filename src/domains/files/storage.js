@@ -45,7 +45,7 @@ export function resetToEmptyDocument() {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = null;
+  state.docId = null;
   state.fileName = "";
   state.readOnly = false;
   setCurrentRoute(null);
