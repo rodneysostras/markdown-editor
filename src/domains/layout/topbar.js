@@ -1,11 +1,9 @@
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import { appRouteUrl, sharedRouteForText } from "../files/routes.js";
 import { showWarning } from "../files/status.js";
 
-const copyButtonEl = document.getElementById("copy");
-const shareButtonEl = document.getElementById("share");
-const shareTooltip = document.getElementById("share-tooltip");
-const shareLimitDialog = document.getElementById("share-limit-dialog");
 const SHARE_FEEDBACK_MS = 2000;
 const SHARE_WARN_URL_LENGTH = 2000;
 const SHARE_MAX_URL_LENGTH = 32000;
@@ -18,16 +16,20 @@ function clearShareFeedback() {
     clearTimeout(shareFeedbackTimer);
     shareFeedbackTimer = null;
   }
+  const shareButtonEl = byId("share");
   shareButtonEl.classList.remove("copied");
   shareButtonEl.removeAttribute("aria-describedby");
-  shareTooltip.hidden = true;
+  byId("share-tooltip").hidden = true;
 }
 
 function showShareFeedback() {
   clearShareFeedback();
+  const shareButtonEl = byId("share");
+  const shareTooltip = byId("share-tooltip");
   const rect = shareButtonEl.getBoundingClientRect();
-  shareTooltip.style.top = `${rect.bottom + 6}px`;
-  shareTooltip.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
+  const rootRect = getRoot().getBoundingClientRect();
+  shareTooltip.style.top = `${rect.bottom - rootRect.top + 6}px`;
+  shareTooltip.style.right = `${Math.max(8, rootRect.right - rect.right)}px`;
   shareTooltip.hidden = false;
   shareButtonEl.classList.add("copied");
   shareButtonEl.setAttribute("aria-describedby", "share-tooltip");
@@ -37,6 +39,7 @@ function showShareFeedback() {
 async function copyDocument() {
   if (copying) return;
   copying = true;
+  const copyButtonEl = byId("copy");
   try {
     await navigator.clipboard.writeText(state.view.state.doc.toString());
     copyButtonEl.textContent = "Copiado";
@@ -62,6 +65,7 @@ async function shareDocument() {
       sharedRouteForText(state.view.state.doc.toString()),
     );
     if (url.length > SHARE_MAX_URL_LENGTH) {
+      const shareLimitDialog = byId("share-limit-dialog");
       if (!shareLimitDialog.open) shareLimitDialog.showModal();
       return;
     }
@@ -83,6 +87,6 @@ async function shareDocument() {
 }
 
 export function initTopbar() {
-  copyButtonEl.addEventListener("click", copyDocument);
-  shareButtonEl.addEventListener("click", shareDocument);
+  listen(byId("copy"), "click", copyDocument);
+  listen(byId("share"), "click", shareDocument);
 }

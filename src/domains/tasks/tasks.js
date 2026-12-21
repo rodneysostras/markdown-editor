@@ -1,4 +1,6 @@
 import { EditorView } from "@codemirror/view";
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import {
   applyLayout,
@@ -10,11 +12,8 @@ import { buildTaskList, pruneTaskEntries, tasksFor } from "./task-list.js";
 
 export { buildTaskList, pruneTaskEntries, tasksFor } from "./task-list.js";
 
-const tasksNav = document.getElementById("tasks");
-const tasksToggle = document.getElementById("tasks-toggle");
-const tasksResize = document.getElementById("tasks-resize");
-
 export function renderTasks() {
+  const tasksNav = byId("tasks");
   const focused = document.activeElement;
   const focusedPos =
     focused instanceof Element &&
@@ -65,9 +64,12 @@ export function renderTasks() {
 }
 
 export function setTasksOpen(open) {
+  const tasksNav = byId("tasks");
+  const tasksToggle = byId("tasks-toggle");
+  const tasksResize = byId("tasks-resize");
   const restoreFocus = !open && tasksNav.contains(document.activeElement);
   tasksNav.classList.toggle("open", open);
-  document.body.classList.toggle("tasks-open", open);
+  getRoot().classList.toggle("tasks-open", open);
   tasksNav.toggleAttribute("inert", !open);
   tasksNav.setAttribute("aria-hidden", String(!open));
   tasksToggle.setAttribute("aria-expanded", String(open));
@@ -108,6 +110,7 @@ function handleTasksChange(event) {
 
 function handleTasksClick(event) {
   if (!(event.target instanceof Element)) return;
+  const tasksNav = byId("tasks");
   const button = event.target.closest(
     "button.tasks-item, button.tasks-heading",
   );
@@ -122,10 +125,12 @@ function handleTasksClick(event) {
 }
 
 export function initTasks() {
-  attachResize(tasksResize, "tasks");
-  tasksToggle.addEventListener("click", () => {
+  const tasksNav = byId("tasks");
+  const tasksToggle = byId("tasks-toggle");
+  attachResize(byId("tasks-resize"), "tasks");
+  listen(tasksToggle, "click", () => {
     setTasksOpen(!tasksNav.classList.contains("open"));
   });
-  tasksNav.addEventListener("change", handleTasksChange);
-  tasksNav.addEventListener("click", handleTasksClick);
+  listen(tasksNav, "change", handleTasksChange);
+  listen(tasksNav, "click", handleTasksClick);
 }

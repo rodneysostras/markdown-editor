@@ -1,6 +1,8 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorView, keymap } from "@codemirror/view";
+import { byId } from "../../app/dom.js";
+import { listen, onCleanup } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import {
   editorFocused,
@@ -12,30 +14,6 @@ import { livePreview } from "./live-preview.js";
 import { bumpMermaidEpoch } from "./mermaid.js";
 
 let pointerDown = false;
-window.addEventListener(
-  "pointerdown",
-  () => {
-    pointerDown = true;
-  },
-  true,
-);
-window.addEventListener(
-  "pointerup",
-  () => {
-    pointerDown = false;
-  },
-  true,
-);
-window.addEventListener(
-  "pointercancel",
-  () => {
-    pointerDown = false;
-  },
-  true,
-);
-window.addEventListener("blur", () => {
-  pointerDown = false;
-});
 
 export let editorExtensions = [];
 
@@ -54,7 +32,39 @@ function blurHandler(_event, view) {
     view.dispatch({ effects: setEditorFocused.of(false) });
 }
 
+function trackPointer() {
+  pointerDown = false;
+  listen(
+    window,
+    "pointerdown",
+    () => {
+      pointerDown = true;
+    },
+    true,
+  );
+  listen(
+    window,
+    "pointerup",
+    () => {
+      pointerDown = false;
+    },
+    true,
+  );
+  listen(
+    window,
+    "pointercancel",
+    () => {
+      pointerDown = false;
+    },
+    true,
+  );
+  listen(window, "blur", () => {
+    pointerDown = false;
+  });
+}
+
 export function initEditor({ onDocChange = () => {} } = {}) {
+  trackPointer();
   editorExtensions = [
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -76,15 +86,16 @@ export function initEditor({ onDocChange = () => {} } = {}) {
   ];
   const view = new EditorView({
     doc: "",
-    parent: document.getElementById("editor"),
+    parent: byId("editor"),
     extensions: editorExtensions,
   });
   state.view = view;
   view.focus();
   const darkSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
-  darkSchemeQuery.addEventListener("change", () => {
+  listen(darkSchemeQuery, "change", () => {
     bumpMermaidEpoch();
     view.dispatch({ effects: refreshPreview.of(null) });
   });
+  onCleanup(() => view.destroy());
   return view;
 }

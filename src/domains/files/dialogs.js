@@ -1,47 +1,33 @@
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import {
   clearMissingRoute,
   closeInvalidShare,
   closeNotFound,
   closeShareLimit,
-  notFoundDialog,
-  unsavedDialog,
 } from "./dialog-controls.js";
 import { openDroppedFile } from "./drop.js";
 import { locateMissingFile } from "./locate.js";
 import { downloadCurrent, finishUnsaved, showWarning } from "./storage.js";
 
 function bindDialogButtons() {
-  document
-    .getElementById("unsaved-save")
-    .addEventListener("click", () => finishUnsaved("save"));
-  document
-    .getElementById("unsaved-discard")
-    .addEventListener("click", () => finishUnsaved("discard"));
-  unsavedDialog.addEventListener("cancel", (event) => {
+  listen(byId("unsaved-save"), "click", () => finishUnsaved("save"));
+  listen(byId("unsaved-discard"), "click", () => finishUnsaved("discard"));
+  listen(byId("unsaved-dialog"), "cancel", (event) => {
     event.preventDefault();
     finishUnsaved("cancel");
   });
-  notFoundDialog.addEventListener("close", clearMissingRoute);
-  document
-    .getElementById("not-found-cancel")
-    .addEventListener("click", closeNotFound);
-  document
-    .getElementById("invalid-share-close")
-    .addEventListener("click", closeInvalidShare);
-  document
-    .getElementById("share-limit-cancel")
-    .addEventListener("click", closeShareLimit);
-  document
-    .getElementById("share-limit-download")
-    .addEventListener("click", () => {
-      closeShareLimit();
-      downloadCurrent(state.fileName || "markdown.md");
-      showWarning("Download iniciado");
-    });
-  document
-    .getElementById("not-found-locate")
-    .addEventListener("click", locateMissingFile);
+  listen(byId("not-found-dialog"), "close", clearMissingRoute);
+  listen(byId("not-found-cancel"), "click", closeNotFound);
+  listen(byId("invalid-share-close"), "click", closeInvalidShare);
+  listen(byId("share-limit-cancel"), "click", closeShareLimit);
+  listen(byId("share-limit-download"), "click", () => {
+    closeShareLimit();
+    downloadCurrent(state.fileName || "markdown.md");
+    showWarning("Download iniciado");
+  });
+  listen(byId("not-found-locate"), "click", locateMissingFile);
 }
 
 function carriesFiles(event) {
@@ -76,6 +62,6 @@ function handleDragOver(event) {
 
 export function initDialogs() {
   bindDialogButtons();
-  window.addEventListener("dragover", handleDragOver);
-  window.addEventListener("drop", handleDrop, true);
+  listen(getRoot(), "dragover", handleDragOver);
+  listen(getRoot(), "drop", handleDrop, true);
 }

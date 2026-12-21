@@ -1,5 +1,6 @@
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
-import { unsavedDialog } from "./dialog-controls.js";
 import { downloadCurrent } from "./download.js";
 import { cancelSaveTimer, showFileStatus, showWarning } from "./status.js";
 
@@ -172,16 +173,16 @@ function handleSaveKeydown(event) {
     return;
   }
   event.preventDefault();
-  if (event.repeat || unsavedDialog.open) return;
+  if (event.repeat || byId("unsaved-dialog").open) return;
   void saveNow();
 }
 
 export function initStorage() {
-  document.addEventListener("keydown", handleSaveKeydown);
-  document.addEventListener("visibilitychange", () => {
+  listen(getRoot(), "keydown", handleSaveKeydown);
+  listen(document, "visibilitychange", () => {
     if (document.visibilityState === "hidden") void flushSave();
   });
-  window.addEventListener("pagehide", () => {
+  listen(window, "pagehide", () => {
     void flushSave();
   });
 }

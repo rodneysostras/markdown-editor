@@ -1,3 +1,4 @@
+import { getRoot } from "../../app/dom.js";
 import { clamp } from "../../shared/util.js";
 
 export const MIN_W = 260;
@@ -13,7 +14,8 @@ export function startResize(ctx, event) {
   event.preventDefault();
   ctx.pointerId = event.pointerId;
   ctx.startX = event.clientX;
-  const vw = window.innerWidth;
+  const root = getRoot();
+  const vw = root.clientWidth;
   const current = ctx.widthFor();
   ctx.startW =
     vw <= SMALL_MAX
@@ -22,7 +24,7 @@ export function startResize(ctx, event) {
   try {
     handle.setPointerCapture(ctx.pointerId);
   } catch {}
-  document.body.classList.add("resizing");
+  root.classList.add("resizing");
   handle.classList.add("active");
 }
 
@@ -42,7 +44,7 @@ export function finishResize(ctx, event) {
     ctx.handle.releasePointerCapture(ctx.pointerId);
   } catch {}
   ctx.pointerId = null;
-  document.body.classList.remove("resizing");
+  getRoot().classList.remove("resizing");
   ctx.handle.classList.remove("active");
 }
 

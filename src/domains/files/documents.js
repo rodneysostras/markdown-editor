@@ -1,3 +1,4 @@
+import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import { updateDocCount } from "../layout/layout.js";
 import { renderOutline } from "../outline/outline.js";
@@ -148,8 +149,8 @@ export function onLocationChange() {
 }
 
 export function initDocuments() {
-  window.addEventListener("popstate", onLocationChange);
-  window.addEventListener("hashchange", onLocationChange);
+  listen(window, "popstate", onLocationChange);
+  listen(window, "hashchange", onLocationChange);
 }
 
 export function onDocumentChange() {

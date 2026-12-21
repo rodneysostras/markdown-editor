@@ -1,8 +1,8 @@
+import { byId } from "../../app/dom.js";
 import { state } from "../../app/state.js";
 
-const statusEl = document.getElementById("status");
-
 export function showStatus(text, alert = "") {
+  const statusEl = byId("status");
   if (state.warningTimer !== null) {
     clearTimeout(state.warningTimer);
     state.warningTimer = null;
