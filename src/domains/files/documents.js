@@ -89,6 +89,8 @@ export function applyDocsDocument() {
   setCurrentRoute(DOCS_ROUTE);
   loadEditorDocument(DOCS_MARKDOWN, { focus: false });
   setEditorFrozen(state.view, true);
+  state.view.scrollDOM.scrollTop = 0;
+  state.view.scrollDOM.scrollLeft = 0;
   showFileStatus("Somente leitura");
 }
 

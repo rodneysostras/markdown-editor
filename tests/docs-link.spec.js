@@ -142,6 +142,45 @@ test("arquivo aberto sem edição abre docs sem modal e salva edição pendente"
   }
 });
 
+test("abrir docs a partir de documento longo inicia no topo", async ({ page }) => {
+  const errors = collectErrors(page);
+  const server = await startStaticServer({ serviceWorker: false });
+  try {
+    await stubMermaid(page);
+    await page.goto(server.url);
+    const longDoc = Array.from(
+      { length: 120 },
+      (_, i) => `## Seção ${i}\n\nTexto longo da seção ${i}.`,
+    ).join("\n\n");
+    await installDropStub(page);
+    await dropFile(page, "grande.md", longDoc);
+    await expect(page.locator("#status")).toHaveText("grande.md · Salvo");
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+Home");
+    await page.evaluate(() => {
+      const scroller = document.querySelector(".cm-scroller");
+      scroller.scrollTop = scroller.scrollHeight;
+    });
+    await expect
+      .poll(() =>
+        page.locator(".cm-scroller").evaluate((el) => el.scrollTop),
+      )
+      .toBeGreaterThan(0);
+
+    await page.locator("#docs-link").click();
+    await expect(page).toHaveURL(routeUrl(server.url, "docs.md"));
+    await expect(page.locator("#status")).toHaveText("docs.md · Somente leitura");
+    await expect
+      .poll(() =>
+        page.locator(".cm-scroller").evaluate((el) => el.scrollTop),
+      )
+      .toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
 test("Baixar .md salva o documento atual antes de abrir docs", async ({ page }) => {
   const errors = collectErrors(page);
   const server = await startStaticServer({ serviceWorker: false });
