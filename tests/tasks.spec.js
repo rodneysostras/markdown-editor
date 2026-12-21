@@ -420,6 +420,13 @@ test("5b. checkbox maior e arrastar tarefa reordena o markdown", async ({ page }
     radius: "4px",
   });
 
+  const handle = taskRow(page, "um").locator(".tasks-drag-handle");
+  expect(await handle.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  await taskRow(page, "um").hover();
+  await expect
+    .poll(() => handle.evaluate((el) => getComputedStyle(el).opacity))
+    .toBe("0.35");
+
   await taskRow(page, "tres")
     .locator(".tasks-drag-handle")
     .dragTo(taskRow(page, "um"), { targetPosition: { x: 40, y: 2 } });

@@ -42,7 +42,8 @@
   width: 10px;
   height: 20px;
   cursor: grab;
-  opacity: 0.45;
+  opacity: 0;
+  transition: opacity 0.15s ease;
   background-image: radial-gradient(
     circle,
     currentColor 1px,
@@ -52,8 +53,9 @@
   background-position: 2px 3px;
 }
 
-.tasks-row:hover .tasks-drag-handle {
-  opacity: 0.75;
+.tasks-row:hover .tasks-drag-handle,
+.tasks-row:focus-within .tasks-drag-handle {
+  opacity: 0.35;
 }
 
 .tasks-task.tasks-dragging {
@@ -62,6 +64,7 @@
 
 .tasks-task.tasks-dragging .tasks-drag-handle {
   cursor: grabbing;
+  opacity: 0.45;
 }
 
 .tasks-task.tasks-drop-before {
