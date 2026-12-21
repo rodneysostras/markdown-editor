@@ -1,7 +1,7 @@
-#unsaved-dialog,
-#not-found-dialog,
-#invalid-share-dialog,
-#share-limit-dialog {
+.md-editor #unsaved-dialog,
+.md-editor #not-found-dialog,
+.md-editor #invalid-share-dialog,
+.md-editor #share-limit-dialog {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--fg);
   background: var(--bg);
@@ -12,43 +12,43 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 
-#unsaved-dialog::backdrop,
-#not-found-dialog::backdrop,
-#invalid-share-dialog::backdrop,
-#share-limit-dialog::backdrop {
+.md-editor #unsaved-dialog::backdrop,
+.md-editor #not-found-dialog::backdrop,
+.md-editor #invalid-share-dialog::backdrop,
+.md-editor #share-limit-dialog::backdrop {
   background: rgba(0, 0, 0, 0.25);
 }
 
-#unsaved-dialog h2,
-#not-found-dialog h2,
-#invalid-share-dialog h2,
-#share-limit-dialog h2 {
+.md-editor #unsaved-dialog h2,
+.md-editor #not-found-dialog h2,
+.md-editor #invalid-share-dialog h2,
+.md-editor #share-limit-dialog h2 {
   margin: 0 0 8px;
   font-size: 16px;
 }
 
-#unsaved-dialog p,
-#not-found-dialog p,
-#invalid-share-dialog p,
-#share-limit-dialog p {
+.md-editor #unsaved-dialog p,
+.md-editor #not-found-dialog p,
+.md-editor #invalid-share-dialog p,
+.md-editor #share-limit-dialog p {
   margin: 0 0 16px;
   font-size: 13px;
   color: var(--muted);
 }
 
-#unsaved-dialog .unsaved-actions,
-#not-found-dialog .not-found-actions,
-#invalid-share-dialog .invalid-share-actions,
-#share-limit-dialog .share-limit-actions {
+.md-editor #unsaved-dialog .unsaved-actions,
+.md-editor #not-found-dialog .not-found-actions,
+.md-editor #invalid-share-dialog .invalid-share-actions,
+.md-editor #share-limit-dialog .share-limit-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-#unsaved-dialog button,
-#not-found-dialog button,
-#invalid-share-dialog button,
-#share-limit-dialog button {
+.md-editor #unsaved-dialog button,
+.md-editor #not-found-dialog button,
+.md-editor #invalid-share-dialog button,
+.md-editor #share-limit-dialog button {
   font-family: inherit;
   font-size: 13px;
   padding: 4px 12px;

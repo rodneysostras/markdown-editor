@@ -1,7 +1,9 @@
 import { editorTemplate } from "./template.js";
 import "./app.css";
+import "./standalone.css";
 import "./pwa.js";
 
+document.body.classList.add("md-editor");
 document.body.insertAdjacentHTML("beforeend", editorTemplate);
 
 const [

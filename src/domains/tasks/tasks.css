@@ -1,9 +1,9 @@
-#tasks {
-  position: fixed;
+.md-editor #tasks {
+  position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(var(--tasks-w, 260px), 100vw - 48px);
+  width: min(var(--tasks-w, 260px), calc(100% - 48px));
   z-index: 20;
   box-sizing: border-box;
   padding: 12px 10px 16px;
@@ -22,7 +22,7 @@
     visibility 0s linear 0.18s;
 }
 
-#tasks.open {
+.md-editor #tasks.open {
   transform: translateX(0);
   visibility: visible;
   transition:
@@ -30,14 +30,14 @@
     visibility 0s;
 }
 
-.tasks-row {
+.md-editor .tasks-row {
   display: flex;
   align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
 
-.tasks-checkbox {
+.md-editor .tasks-checkbox {
   flex: none;
   width: 15px;
   height: 15px;
@@ -47,12 +47,12 @@
   cursor: pointer;
 }
 
-.tasks-checkbox:focus-visible {
+.md-editor .tasks-checkbox:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.tasks-row .tasks-item {
+.md-editor .tasks-row .tasks-item {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;

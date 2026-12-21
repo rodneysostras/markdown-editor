@@ -1,5 +1,5 @@
-header#topbar {
-  position: fixed;
+.md-editor header#topbar {
+  position: absolute;
   top: 0;
   left: 0;
   right: 0;
@@ -17,14 +17,14 @@ header#topbar {
     margin-right 0.18s ease;
 }
 
-body.outline-open header#topbar {
-  margin-left: min(var(--outline-w, 260px), 100vw - 48px);
+.md-editor.outline-open #topbar {
+  margin-left: min(var(--outline-w, 260px), calc(100% - 48px));
 }
-body.tasks-open header#topbar {
-  margin-right: min(var(--tasks-w, 260px), 100vw - 48px);
+.md-editor.tasks-open #topbar {
+  margin-right: min(var(--tasks-w, 260px), calc(100% - 48px));
 }
 
-#topbar-left {
+.md-editor #topbar-left {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -32,14 +32,18 @@ body.tasks-open header#topbar {
   gap: 12px;
 }
 
-#top-right {
+.md-editor #top-right {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-#doc-count {
+.md-editor [data-editor-slot="topbar"]:empty {
+  display: none;
+}
+
+.md-editor #doc-count {
   flex: none;
   display: flex;
   align-items: center;
@@ -53,7 +57,7 @@ body.tasks-open header#topbar {
   user-select: none;
 }
 
-#copy {
+.md-editor #copy {
   flex: none;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 13px;
@@ -68,11 +72,11 @@ body.tasks-open header#topbar {
   white-space: nowrap;
 }
 
-#copy:hover {
+.md-editor #copy:hover {
   opacity: 1;
 }
 
-#status {
+.md-editor #status {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -88,17 +92,17 @@ body.tasks-open header#topbar {
   pointer-events: none;
 }
 
-#status:empty {
+.md-editor #status:empty {
   display: none;
 }
 
-.status-alert {
+.md-editor .status-alert {
   color: var(--status-danger);
 }
 
-#outline-toggle,
-#tasks-toggle,
-#share {
+.md-editor #outline-toggle,
+.md-editor #tasks-toggle,
+.md-editor #share {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -115,24 +119,24 @@ body.tasks-open header#topbar {
   pointer-events: auto;
 }
 
-#outline-toggle:hover,
-#tasks-toggle:hover,
-#share:hover {
+.md-editor #outline-toggle:hover,
+.md-editor #tasks-toggle:hover,
+.md-editor #share:hover {
   opacity: 1;
 }
 
-#outline-toggle:focus-visible,
-#tasks-toggle:focus-visible,
-#share:focus-visible {
+.md-editor #outline-toggle:focus-visible,
+.md-editor #tasks-toggle:focus-visible,
+.md-editor #share:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-#share.copied {
+.md-editor #share.copied {
   color: var(--alert-tip);
 }
-#share-tooltip {
-  position: fixed;
+.md-editor #share-tooltip {
+  position: absolute;
   z-index: 40;
   padding: 4px 8px;
   border-radius: 6px;
@@ -147,23 +151,23 @@ body.tasks-open header#topbar {
   white-space: nowrap;
   pointer-events: none;
 }
-#share-tooltip[hidden] {
+.md-editor #share-tooltip[hidden] {
   display: none;
 }
 
-header#topbar.compact {
+.md-editor header#topbar.compact {
   padding: 0 4px;
   gap: 4px;
 }
-header#topbar.compact #topbar-left {
+.md-editor header#topbar.compact #topbar-left {
   gap: 0;
 }
-header#topbar.compact #status {
+.md-editor header#topbar.compact #status {
   display: none;
 }
-header#topbar.only-outline-toggle #tasks-toggle {
+.md-editor header#topbar.only-outline-toggle #tasks-toggle {
   display: none;
 }
-header#topbar.only-tasks-toggle #outline-toggle {
+.md-editor header#topbar.only-tasks-toggle #outline-toggle {
   display: none;
 }
