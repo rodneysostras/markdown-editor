@@ -1,8 +1,16 @@
 import { byId, getRoot } from "../../app/dom.js";
 import { listen, onCleanup } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
-import { appRouteUrl, sharedRouteForText } from "../files/routes.js";
+import { askDocsNavigation } from "../files/docs-confirm.js";
+import { downloadCurrent } from "../files/download.js";
+import {
+  appRouteUrl,
+  getCurrentRoute,
+  isDocsRoute,
+  sharedRouteForText,
+} from "../files/routes.js";
 import { showWarning } from "../files/status.js";
+import { hasUnsavedChanges } from "../files/storage.js";
 
 const SHARE_FEEDBACK_MS = 2000;
 const SHARE_WARN_URL_LENGTH = 2000;
@@ -113,11 +121,36 @@ async function shareDocument() {
   }
 }
 
+async function openDocs(event) {
+  if (
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  if (isDocsRoute(getCurrentRoute())) return;
+  if (state.docId !== null || !hasUnsavedChanges()) return;
+  event.preventDefault();
+  if (state.docsResolve) return;
+  const choice = await askDocsNavigation();
+  if (choice === "cancel") return;
+  if (choice === "download") {
+    downloadCurrent(state.fileName || "markdown.md");
+    showWarning("Download iniciado");
+  }
+  location.assign(byId("docs-link").href);
+}
+
 export function initTopbar({ shareLinks = false } = {}) {
   resetTimers();
   listen(byId("copy"), "click", copyDocument);
   const shareButtonEl = byId("share");
   shareButtonEl.hidden = !shareLinks;
   if (shareLinks) listen(shareButtonEl, "click", shareDocument);
+  const docsLinkEl = byId("docs-link");
+  docsLinkEl.hidden = !shareLinks;
+  if (shareLinks) listen(docsLinkEl, "click", openDocs);
   onCleanup(resetTimers);
 }

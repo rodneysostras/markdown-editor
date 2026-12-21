@@ -9,6 +9,8 @@ export const editorTemplate = `
       <span id="doc-count">0 linhas · 0 caracteres</span>
       <button id="copy" type="button">Copiar markdown</button>
       <button id="share" type="button" aria-label="Compartilhar" title="Compartilhar"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5 7.2 14.2 6 8.6 1.5 7.3Z"/><path d="M6 8.6 14.5 1.5"/></svg></button>
+      <!-- biome-ignore lint/a11y/useAnchorContent: aria-label provides the accessible name for the decorative icon -->
+      <a id="docs-link" href="#/docs.md" aria-label="Documentação" title="Documentação"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5l3 3v9.4H4z"/><path d="M9 1.8v3h3"/><path d="M6 7.3h4M6 9.8h4"/></svg></a>
       <button id="tasks-toggle" type="button" aria-label="Tarefas" aria-controls="tasks" aria-expanded="false" title="Tarefas"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="3" height="3" rx=".5"/><path d="M8 4.5h6M8 11.5h6"/><rect x="2" y="10" width="3" height="3" rx=".5"/><path d="M3 4.5l.7.7 1.3-1.5M3 11.5l.7.7 1.3-1.5"/></svg></button>
     </div>
   </header>
@@ -21,8 +23,18 @@ export const editorTemplate = `
     <h2 id="unsaved-title">Salvar o conteúdo atual?</h2>
     <p>O conteúdo atual não está salvo em nenhum arquivo.</p>
     <div class="unsaved-actions">
-      <button id="unsaved-save" type="button">Salvar</button>
-      <button id="unsaved-discard" type="button">Descartar</button>
+      <button id="unsaved-cancel" type="button">Cancelar</button>
+      <button id="unsaved-save" type="button">Salvar (.md)</button>
+      <button id="unsaved-discard" type="button">Abrir arquivo</button>
+    </div>
+  </dialog>
+  <dialog id="docs-dialog" aria-labelledby="docs-dialog-title">
+    <h2 id="docs-dialog-title">Abrir a documentação?</h2>
+    <p>O documento atual será substituído pelo guia de sintaxe. Baixe o markdown antes para não perder o que você fez.</p>
+    <div class="docs-actions">
+      <button id="docs-cancel" type="button">Cancelar</button>
+      <button id="docs-download" type="button">Salvar (.md)</button>
+      <button id="docs-continue" type="button">Abrir documentação</button>
     </div>
   </dialog>
   <dialog id="not-found-dialog" aria-labelledby="not-found-title">

@@ -6,12 +6,14 @@ function defaultState() {
     docId: null,
     fileName: "",
     readOnly: false,
+    frozen: false,
     openingFile: false,
     dropBusy: false,
     currentFileStatus: "",
     currentStatusAlert: "",
     warningTimer: null,
     unsavedResolve: null,
+    docsResolve: null,
     lastSavedText: "",
     lastWriteFailed: false,
     saveTimer: null,
@@ -34,6 +36,7 @@ export function currentGeneration() {
 
 export function resetState() {
   state.unsavedResolve?.("cancel");
+  state.docsResolve?.("cancel");
   Object.assign(state, defaultState());
   generation++;
 }

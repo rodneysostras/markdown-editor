@@ -40,6 +40,10 @@ export function askUnsaved() {
   });
 }
 
+export function hasUnsavedChanges() {
+  return state.view.state.doc.toString() !== state.lastSavedText;
+}
+
 export function resetToEmptyDocument() {
   closeShareLimit();
   cancelSaveTimer();
@@ -48,6 +52,7 @@ export function resetToEmptyDocument() {
   state.docId = null;
   state.fileName = "";
   state.readOnly = false;
+  state.frozen = false;
   setCurrentRoute(null);
   state.lastSavedText = "";
   state.view.setState(
@@ -61,7 +66,7 @@ export function resetToEmptyDocument() {
   showStatus("");
 }
 
-export function loadEditorDocument(text) {
+export function loadEditorDocument(text, { focus = true } = {}) {
   closeShareLimit();
   const doc = text.replace(/\r\n?/g, "\n");
   state.openingFile = true;
@@ -76,6 +81,6 @@ export function loadEditorDocument(text) {
   renderTasks();
   updateDocCount();
   state.lastSavedText = doc;
-  state.view.focus();
+  if (focus) state.view.focus();
   return doc;
 }

@@ -7,6 +7,7 @@ import {
   openNotFound,
 } from "../domains/files/dialog-controls.js";
 import {
+  applyDocsDocument,
   applyDocument,
   applySharedDocument,
 } from "../domains/files/documents.js";
@@ -16,6 +17,7 @@ import {
   decodeSharedRoute,
   getCurrentRoute,
   getHandledHref,
+  isDocsRoute,
   isSharedRoute,
   readStartupRoute,
   routeFromHash,
@@ -38,6 +40,13 @@ export function openSharedRoute(route) {
   closeInvalidShare();
   applySharedDocument(route, text);
   return true;
+}
+
+export function openDocsRoute() {
+  closeShareLimit();
+  closeNotFound();
+  closeInvalidShare();
+  applyDocsDocument();
 }
 
 export async function openRoute(route, token = state.navigationToken) {
@@ -71,6 +80,10 @@ export async function handlePopState(token) {
     }
   }
   closeShareLimit();
+  if (isDocsRoute(route)) {
+    openDocsRoute();
+    return;
+  }
   if (!route) {
     resetToEmptyDocument();
     closeNotFound();
@@ -107,7 +120,8 @@ export function initStandaloneRoutes(controller) {
   return {
     start() {
       const startupRoute = readStartupRoute();
-      if (isSharedRoute(startupRoute)) openSharedRoute(startupRoute);
+      if (isDocsRoute(startupRoute)) openDocsRoute();
+      else if (isSharedRoute(startupRoute)) openSharedRoute(startupRoute);
       else if (startupRoute) void openRoute(startupRoute);
     },
   };

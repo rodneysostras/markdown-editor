@@ -1,10 +1,12 @@
 import { Decoration } from "@codemirror/view";
 import { createBlockHandlers } from "./decoration-block.js";
+import { createGithubHandlers } from "./decoration-github.js";
 import { createInlineHandlers } from "./decoration-inline.js";
 
 function createHandlers(ctx) {
   return {
     ...createInlineHandlers(ctx),
+    ...createGithubHandlers(ctx),
     ...createBlockHandlers(ctx),
   };
 }
@@ -25,13 +27,33 @@ export function decorateTree(ctx, cursor) {
   walkTree(cursor, createHandlers(ctx));
 }
 
-export function decorateQuoteLines(ctx) {
-  for (const [pos, depth] of ctx.quotes) {
-    if (ctx.lineHidden(pos)) continue;
+function lineClasses(ctx, pos) {
+  const classes = [];
+  const depth = ctx.quotes.get(pos);
+  if (depth) {
+    classes.push("cm-blockquote", `cm-blockquote-${depth}`);
     const alert = ctx.alertLines.get(pos);
-    const cls = alert
-      ? `cm-blockquote cm-blockquote-${depth} cm-alert cm-alert-${alert.typeLower}${alert.header ? " cm-alert-header" : ""}${alert.end ? " cm-alert-end" : ""}`
-      : `cm-blockquote cm-blockquote-${depth}`;
-    ctx.ranges.push(Decoration.line({ class: cls }).range(pos));
+    if (alert) {
+      classes.push("cm-alert", `cm-alert-${alert.typeLower}`);
+      if (alert.header) classes.push("cm-alert-header");
+      if (alert.end) classes.push("cm-alert-end");
+    }
+  }
+  const listDepth = ctx.listLines.get(pos);
+  if (listDepth) classes.push("cm-list-item", `cm-list-depth-${listDepth}`);
+  if (ctx.footnoteLines.get(pos)) classes.push("cm-footnote-def");
+  return classes.join(" ");
+}
+
+export function decorateQuoteLines(ctx) {
+  const positions = new Set([
+    ...ctx.quotes.keys(),
+    ...ctx.listLines.keys(),
+    ...ctx.footnoteLines.keys(),
+  ]);
+  for (const pos of positions) {
+    if (ctx.lineHidden(pos)) continue;
+    const cls = lineClasses(ctx, pos);
+    if (cls) ctx.ranges.push(Decoration.line({ class: cls }).range(pos));
   }
 }

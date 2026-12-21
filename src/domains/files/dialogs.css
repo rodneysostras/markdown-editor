@@ -1,4 +1,5 @@
 .md-editor #unsaved-dialog,
+.md-editor #docs-dialog,
 .md-editor #not-found-dialog,
 .md-editor #invalid-share-dialog,
 .md-editor #share-limit-dialog {
@@ -11,23 +12,23 @@
   max-width: 360px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
-
 .md-editor #unsaved-dialog::backdrop,
+.md-editor #docs-dialog::backdrop,
 .md-editor #not-found-dialog::backdrop,
 .md-editor #invalid-share-dialog::backdrop,
 .md-editor #share-limit-dialog::backdrop {
   background: rgba(0, 0, 0, 0.25);
 }
-
 .md-editor #unsaved-dialog h2,
+.md-editor #docs-dialog h2,
 .md-editor #not-found-dialog h2,
 .md-editor #invalid-share-dialog h2,
 .md-editor #share-limit-dialog h2 {
   margin: 0 0 8px;
   font-size: 16px;
 }
-
 .md-editor #unsaved-dialog p,
+.md-editor #docs-dialog p,
 .md-editor #not-found-dialog p,
 .md-editor #invalid-share-dialog p,
 .md-editor #share-limit-dialog p {
@@ -35,17 +36,18 @@
   font-size: 13px;
   color: var(--muted);
 }
-
 .md-editor #unsaved-dialog .unsaved-actions,
+.md-editor #docs-dialog .docs-actions,
 .md-editor #not-found-dialog .not-found-actions,
 .md-editor #invalid-share-dialog .invalid-share-actions,
 .md-editor #share-limit-dialog .share-limit-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
-
 .md-editor #unsaved-dialog button,
+.md-editor #docs-dialog button,
 .md-editor #not-found-dialog button,
 .md-editor #invalid-share-dialog button,
 .md-editor #share-limit-dialog button {

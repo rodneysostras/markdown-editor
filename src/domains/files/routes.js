@@ -17,6 +17,12 @@ export function setCurrentRoute(route) {
   state.currentRoute = route;
 }
 
+export const DOCS_ROUTE = "docs.md";
+
+export function isDocsRoute(route) {
+  return route === DOCS_ROUTE;
+}
+
 function hasUnsafeNameChar(name) {
   for (const char of name) {
     const code = char.codePointAt(0);
@@ -74,6 +80,7 @@ export function routeFromRelativePath(value) {
 export function routeFromHash(hash = location.hash) {
   if (typeof hash !== "string" || !hash.startsWith("#/")) return null;
   const value = hash.slice(2);
+  if (value === DOCS_ROUTE) return DOCS_ROUTE;
   const route = routeFromRelativePath(value);
   if (route) return route;
   if (value.startsWith("shared/")) return value;
@@ -124,10 +131,11 @@ export function routeFromPathname(pathname) {
 }
 
 export function readStartupRoute() {
-  if (location.protocol !== "http:" && location.protocol !== "https:")
-    return null;
+  const isHttp =
+    location.protocol === "http:" || location.protocol === "https:";
   const hashRoute = routeFromHash();
-  if (hashRoute) return hashRoute;
+  if (hashRoute) return isHttp || isDocsRoute(hashRoute) ? hashRoute : null;
+  if (!isHttp) return null;
   const file = new URLSearchParams(location.search).get("file");
   if (file !== null) {
     const route = routeFromRelativePath(file);

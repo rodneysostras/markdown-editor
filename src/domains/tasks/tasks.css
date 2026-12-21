@@ -21,7 +21,6 @@
     transform 0.18s ease,
     visibility 0s linear 0.18s;
 }
-
 .md-editor #tasks.open {
   transform: translateX(0);
   visibility: visible;
@@ -29,29 +28,72 @@
     transform 0.18s ease,
     visibility 0s;
 }
-
 .md-editor .tasks-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
-
-.md-editor .tasks-checkbox {
+.md-editor .tasks-drag-handle {
   flex: none;
-  width: 15px;
-  height: 15px;
-  margin: 5px 0 0 6px;
+  width: 10px;
+  height: 20px;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  background-image: radial-gradient(
+    circle,
+    currentColor 1px,
+    transparent 1.2px
+  );
+  background-size: 5px 5px;
+  background-position: 2px 3px;
+}
+.md-editor .tasks-row:hover .tasks-drag-handle,
+.md-editor .tasks-row:focus-within .tasks-drag-handle {
+  opacity: 0.35;
+}
+.md-editor .tasks-task.tasks-dragging {
+  opacity: 0.45;
+}
+.md-editor .tasks-task.tasks-dragging .tasks-drag-handle {
+  cursor: grabbing;
+  opacity: 0.45;
+}
+.md-editor .tasks-task.tasks-drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.md-editor .tasks-task.tasks-drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+.md-editor .tasks-checkbox {
+  appearance: none;
+  flex: none;
+  width: var(--md-checkbox-size);
+  height: var(--md-checkbox-size);
+  margin: 0 0 0 2px;
   padding: 0;
-  accent-color: var(--accent);
+  border: 1px solid var(--md-checkbox-border);
+  border-radius: var(--md-checkbox-radius);
+  background: var(--md-checkbox-bg);
   cursor: pointer;
 }
-
+.md-editor .tasks-checkbox:checked {
+  border-color: var(--md-checkbox-checked-bg);
+  background-color: var(--md-checkbox-checked-bg);
+  background-image: var(--md-checkbox-check-image);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: var(--md-checkbox-check-size);
+}
 .md-editor .tasks-checkbox:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-
+.md-editor .tasks-checkbox:disabled {
+  opacity: 1;
+  cursor: default;
+}
 .md-editor .tasks-row .tasks-item {
   flex: 1 1 auto;
   width: auto;

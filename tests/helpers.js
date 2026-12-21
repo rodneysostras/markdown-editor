@@ -8,6 +8,26 @@ export function routeUrl(baseUrl, route) {
   return new URL("#/" + route, new URL("./", baseUrl)).href;
 }
 
+const MERMAID_URL_PATTERN = "**/mermaid@13.0.0/dist/mermaid.esm.min.mjs";
+const MERMAID_STUB_MODULE = `
+export default {
+  initialize() {},
+  async render() {
+    return '<svg xmlns="http://www.w3.org/2000/svg"><text>ok</text></svg>';
+  },
+};
+`;
+
+export async function stubMermaid(page) {
+  await page.route(MERMAID_URL_PATTERN, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/javascript",
+      body: MERMAID_STUB_MODULE,
+    }),
+  );
+}
+
 export function sharedUrl(baseUrl, text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

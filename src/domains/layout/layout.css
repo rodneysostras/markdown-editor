@@ -16,14 +16,12 @@
     margin-left 0.18s ease,
     margin-right 0.18s ease;
 }
-
-.md-editor.outline-open #topbar {
+.md-editor.outline-open header#topbar {
   margin-left: min(var(--outline-w, 260px), calc(100% - 48px));
 }
-.md-editor.tasks-open #topbar {
+.md-editor.tasks-open header#topbar {
   margin-right: min(var(--tasks-w, 260px), calc(100% - 48px));
 }
-
 .md-editor #topbar-left {
   flex: 1 1 auto;
   min-width: 0;
@@ -31,18 +29,12 @@
   align-items: center;
   gap: 12px;
 }
-
 .md-editor #top-right {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-
-.md-editor [data-editor-slot="topbar"]:empty {
-  display: none;
-}
-
 .md-editor #doc-count {
   flex: none;
   display: flex;
@@ -56,7 +48,6 @@
   pointer-events: none;
   user-select: none;
 }
-
 .md-editor #copy {
   flex: none;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -71,11 +62,9 @@
   pointer-events: auto;
   white-space: nowrap;
 }
-
 .md-editor #copy:hover {
   opacity: 1;
 }
-
 .md-editor #status {
   flex: 1 1 auto;
   min-width: 0;
@@ -91,18 +80,16 @@
   color: var(--muted);
   pointer-events: none;
 }
-
 .md-editor #status:empty {
   display: none;
 }
-
 .md-editor .status-alert {
   color: var(--status-danger);
 }
-
 .md-editor #outline-toggle,
 .md-editor #tasks-toggle,
-.md-editor #share {
+.md-editor #share,
+.md-editor #docs-link {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -110,6 +97,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
+  box-sizing: border-box;
   border-radius: 6px;
   border: 1px solid var(--btn-border);
   background: var(--btn-bg);
@@ -118,24 +106,22 @@
   opacity: 0.8;
   pointer-events: auto;
 }
-
+.md-editor #docs-link {
+  text-decoration: none;
+}
 .md-editor #outline-toggle:hover,
 .md-editor #tasks-toggle:hover,
-.md-editor #share:hover {
+.md-editor #share:hover,
+.md-editor #docs-link:hover {
   opacity: 1;
 }
-
-.md-editor #share[hidden] {
-  display: none;
-}
-
 .md-editor #outline-toggle:focus-visible,
 .md-editor #tasks-toggle:focus-visible,
-.md-editor #share:focus-visible {
+.md-editor #share:focus-visible,
+.md-editor #docs-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-
 .md-editor #share.copied {
   color: var(--alert-tip);
 }
@@ -158,7 +144,11 @@
 .md-editor #share-tooltip[hidden] {
   display: none;
 }
-
+.md-editor #share[hidden],
+.md-editor #docs-link[hidden],
+.md-editor [data-editor-slot="topbar"]:empty {
+  display: none;
+}
 .md-editor header#topbar.compact {
   padding: 0 4px;
   gap: 4px;

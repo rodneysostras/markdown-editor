@@ -35,6 +35,7 @@ export function clearMissingRoute() {
 export function isDialogOpen() {
   return (
     byId("unsaved-dialog").open ||
+    byId("docs-dialog").open ||
     byId("not-found-dialog").open ||
     byId("invalid-share-dialog").open ||
     byId("share-limit-dialog").open

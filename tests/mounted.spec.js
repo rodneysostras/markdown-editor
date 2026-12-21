@@ -528,6 +528,9 @@ test("11. destroy com diálogo de não salvo aberto resolve pendência e permite
     const file = new File(["# RO"], "ro.md", { type: "text/markdown" });
     await window.__editor.importFile({ file });
   });
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText(" x");
   await disableFsa(page);
   await dropFile(page, "outro.md", "# Outro");
   await expect(page.locator("#unsaved-dialog")).toBeVisible();

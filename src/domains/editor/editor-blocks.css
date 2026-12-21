@@ -1,34 +1,32 @@
 .md-editor .cm-line.cm-blockquote {
-  border-left: 3px solid var(--border);
-  padding-left: 14px;
-  color: var(--muted);
+  border-left: 4px solid var(--md-border);
+  padding-left: 16px;
+  color: var(--md-quote-fg);
 }
 .md-editor .cm-line.cm-blockquote-2 {
-  padding-left: 28px;
+  padding-left: 32px;
 }
 .md-editor .cm-line.cm-blockquote-3 {
-  padding-left: 42px;
+  padding-left: 48px;
 }
 .md-editor .cm-line.cm-blockquote.cm-alert {
-  border-left-width: 4px;
   border-left-color: var(--alert-color);
-  color: var(--fg);
-  padding-left: 14px;
+  color: var(--md-fg);
 }
 .md-editor .cm-line.cm-alert.cm-alert-note {
-  --alert-color: var(--alert-note);
+  --alert-color: var(--md-alert-note);
 }
 .md-editor .cm-line.cm-alert.cm-alert-tip {
-  --alert-color: var(--alert-tip);
+  --alert-color: var(--md-alert-tip);
 }
 .md-editor .cm-line.cm-alert.cm-alert-important {
-  --alert-color: var(--alert-important);
+  --alert-color: var(--md-alert-important);
 }
 .md-editor .cm-line.cm-alert.cm-alert-warning {
-  --alert-color: var(--alert-warning);
+  --alert-color: var(--md-alert-warning);
 }
 .md-editor .cm-line.cm-alert.cm-alert-caution {
-  --alert-color: var(--alert-caution);
+  --alert-color: var(--md-alert-caution);
 }
 .md-editor .cm-line.cm-alert-header {
   padding-top: 4px;
@@ -55,27 +53,27 @@
 }
 .md-editor .cm-code-block {
   font-family: var(--mono);
-  background: var(--code-bg);
-  border-radius: 8px;
-  padding: 12px 14px;
+  background: var(--md-block-bg);
+  border-radius: 6px;
+  padding: 16px;
   margin: 0;
   overflow-x: auto;
   white-space: pre;
-  font-size: 0.9em;
-  line-height: 1.55;
+  font-size: 85%;
+  line-height: 1.45;
 }
 .md-editor .cm-code-lang {
   display: block;
   font-size: 0.72em;
-  color: var(--muted);
+  color: var(--md-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin-bottom: 6px;
 }
 .md-editor .cm-mermaid-block {
-  background: var(--code-bg);
-  border-radius: 8px;
-  padding: 12px 14px;
+  background: var(--md-block-bg);
+  border-radius: 6px;
+  padding: 16px;
   margin: 0;
   overflow-x: auto;
   cursor: pointer;
@@ -89,10 +87,10 @@
 .md-editor .cm-mermaid-loading {
   font-family: var(--mono);
   font-size: 0.85em;
-  color: var(--muted);
+  color: var(--md-muted);
 }
 .md-editor .cm-mermaid-block.cm-mermaid-fallback {
-  background: transparent;
+  background: none;
   padding: 0;
   cursor: default;
 }
@@ -107,31 +105,29 @@
 }
 .md-editor .cm-table th,
 .md-editor .cm-table td {
-  border: 1px solid var(--border);
-  padding: 6px 12px;
+  border: 1px solid var(--md-border);
+  padding: 6px 13px;
   text-align: left;
   vertical-align: top;
 }
 .md-editor .cm-table th {
-  background: var(--code-bg);
-  font-weight: 700;
+  background: var(--md-table-header-bg);
+  font-weight: 600;
+  text-align: center;
+}
+.md-editor .cm-table tbody tr:nth-child(even) td {
+  background: var(--md-table-stripe-bg);
 }
 .md-editor .cm-table td > *:first-child {
   margin-top: 0;
 }
-.md-editor .cm-task-checkbox {
-  vertical-align: middle;
-  margin: 0 6px 2px 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
 .md-editor .cm-hr {
   display: block;
-  border-top: 1px solid var(--border);
-  margin: 0.6em 0;
-  height: 0;
+  height: 4px;
+  background: var(--md-hr);
+  border: none;
+  margin: 16px 0;
 }
-
 .md-editor .cm-editor .cm-cursor {
   border-left-color: var(--caret);
 }

@@ -1,5 +1,5 @@
 import { WidgetType } from "@codemirror/view";
-import { renderInline } from "./markdown.js";
+import { renderInline } from "./inline-render.js";
 
 export class TableWidget extends WidgetType {
   constructor(rows, alignments) {
@@ -28,7 +28,7 @@ export class TableWidget extends WidgetType {
     const makeCell = (tag, text, index) => {
       const cell = document.createElement(tag);
       const align = this.alignments[index];
-      if (align) cell.style.textAlign = align;
+      if (tag === "td" && align) cell.style.textAlign = align;
       cell.appendChild(renderInline(text));
       return cell;
     };
@@ -49,13 +49,19 @@ export class TableWidget extends WidgetType {
     }
     table.appendChild(tbody);
     wrap.appendChild(table);
-    wrap.addEventListener("click", () => {
-      const pos = view.posAtDOM(wrap);
-      if (pos != null) {
-        view.dispatch({ selection: { anchor: pos + 1 }, scrollIntoView: true });
-        view.focus();
-      }
-    });
+    if (!view.state.readOnly) {
+      wrap.addEventListener("click", () => {
+        if (view.state.readOnly) return;
+        const pos = view.posAtDOM(wrap);
+        if (pos != null) {
+          view.dispatch({
+            selection: { anchor: pos + 1 },
+            scrollIntoView: true,
+          });
+          view.focus();
+        }
+      });
+    }
     return wrap;
   }
 }

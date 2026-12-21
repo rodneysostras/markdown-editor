@@ -8,6 +8,7 @@ import {
   focusHeaderToggle,
 } from "../layout/layout.js";
 import { outlineHeadings } from "../outline/outline.js";
+import { initTaskDrag } from "./task-drag.js";
 import { buildTaskList, pruneTaskEntries, tasksFor } from "./task-list.js";
 
 export { buildTaskList, pruneTaskEntries, tasksFor } from "./task-list.js";
@@ -54,7 +55,9 @@ export function renderTasks() {
       parentItems.push({ type: "task", task });
     }
   }
-  tasksNav.appendChild(buildTaskList(pruneTaskEntries(rootItems)));
+  tasksNav.appendChild(
+    buildTaskList(pruneTaskEntries(rootItems), { disabled: state.frozen }),
+  );
   if (focusedPos !== null) {
     const next = [...tasksNav.querySelectorAll(".tasks-checkbox")].find(
       (input) => input.dataset.pos === focusedPos,
@@ -80,6 +83,10 @@ export function setTasksOpen(open) {
 }
 
 function handleTasksChange(event) {
+  if (state.frozen) {
+    renderTasks();
+    return;
+  }
   if (
     !(event.target instanceof HTMLInputElement) ||
     !event.target.classList.contains("tasks-checkbox")
@@ -127,6 +134,7 @@ function handleTasksClick(event) {
 export function initTasks() {
   const tasksNav = byId("tasks");
   const tasksToggle = byId("tasks-toggle");
+  initTaskDrag(tasksNav);
   attachResize(byId("tasks-resize"), "tasks");
   listen(tasksToggle, "click", () => {
     setTasksOpen(!tasksNav.classList.contains("open"));

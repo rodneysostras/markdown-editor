@@ -7,16 +7,25 @@ import {
   closeNotFound,
   closeShareLimit,
 } from "./dialog-controls.js";
+import { finishDocsDialog } from "./docs-confirm.js";
 import { openDroppedFile } from "./drop.js";
 import { locateMissingFile } from "./locate.js";
 import { downloadCurrent, finishUnsaved, showWarning } from "./storage.js";
 
 function bindDialogButtons() {
+  listen(byId("unsaved-cancel"), "click", () => finishUnsaved("cancel"));
   listen(byId("unsaved-save"), "click", () => finishUnsaved("save"));
   listen(byId("unsaved-discard"), "click", () => finishUnsaved("discard"));
   listen(byId("unsaved-dialog"), "cancel", (event) => {
     event.preventDefault();
     finishUnsaved("cancel");
+  });
+  listen(byId("docs-download"), "click", () => finishDocsDialog("download"));
+  listen(byId("docs-continue"), "click", () => finishDocsDialog("continue"));
+  listen(byId("docs-cancel"), "click", () => finishDocsDialog("cancel"));
+  listen(byId("docs-dialog"), "cancel", (event) => {
+    event.preventDefault();
+    finishDocsDialog("cancel");
   });
   listen(byId("not-found-dialog"), "close", clearMissingRoute);
   listen(byId("not-found-cancel"), "click", closeNotFound);

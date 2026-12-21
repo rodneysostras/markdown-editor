@@ -1,10 +1,17 @@
 import { emit } from "../../app/events.js";
 import { state } from "../../app/state.js";
+import { DOCS_MARKDOWN } from "../docs/guide.js";
+import { setEditorFrozen } from "../editor/editor.js";
 import { updateDocCount } from "../layout/layout.js";
 import { renderOutline } from "../outline/outline.js";
 import { renderTasks } from "../tasks/tasks.js";
 import { scheduleSave } from "./autosave.js";
-import { getCurrentRoute, isSharedRoute, setCurrentRoute } from "./routes.js";
+import {
+  DOCS_ROUTE,
+  getCurrentRoute,
+  isSharedRoute,
+  setCurrentRoute,
+} from "./routes.js";
 import {
   cancelSaveTimer,
   loadEditorDocument,
@@ -21,16 +28,7 @@ export {
 } from "./dialog-controls.js";
 export { openDroppedFile } from "./drop.js";
 
-export function applyDocument(doc) {
-  cancelSaveTimer();
-  state.saveDirty = false;
-  state.lastWriteFailed = false;
-  state.docId = doc.id;
-  state.fileName = doc.name;
-  state.readOnly = doc.readOnly;
-  setCurrentRoute(doc.id ?? null);
-  loadEditorDocument(doc.text);
-  showFileStatus(doc.readOnly ? "Somente leitura" : "Salvo");
+function emitDocumentOpen() {
   emit("document-open", {
     document: {
       id: state.docId,
@@ -38,6 +36,20 @@ export function applyDocument(doc) {
       readOnly: state.readOnly,
     },
   });
+}
+
+export function applyDocument(doc) {
+  cancelSaveTimer();
+  state.saveDirty = false;
+  state.lastWriteFailed = false;
+  state.docId = doc.id;
+  state.fileName = doc.name;
+  state.readOnly = doc.readOnly;
+  state.frozen = false;
+  setCurrentRoute(doc.id ?? null);
+  loadEditorDocument(doc.text);
+  showFileStatus(doc.readOnly ? "Somente leitura" : "Salvo");
+  emitDocumentOpen();
 }
 
 export function showSharedStatus() {
@@ -56,16 +68,28 @@ export function applySharedDocument(route, text) {
   state.docId = null;
   state.fileName = "";
   state.readOnly = true;
+  state.frozen = false;
   setCurrentRoute(route);
   loadEditorDocument(text);
   showSharedStatus();
-  emit("document-open", {
-    document: {
-      id: state.docId,
-      name: state.fileName,
-      readOnly: state.readOnly,
-    },
-  });
+  emitDocumentOpen();
+}
+
+export function applyDocsDocument() {
+  cancelSaveTimer();
+  state.saveDirty = false;
+  state.lastWriteFailed = false;
+  state.docId = null;
+  state.fileName = DOCS_ROUTE;
+  state.readOnly = true;
+  state.frozen = true;
+  setCurrentRoute(DOCS_ROUTE);
+  loadEditorDocument(DOCS_MARKDOWN, { focus: false });
+  setEditorFrozen(state.view, true);
+  state.view.scrollDOM.scrollTop = 0;
+  state.view.scrollDOM.scrollLeft = 0;
+  showFileStatus("Somente leitura");
+  emitDocumentOpen();
 }
 
 export function onDocumentChange() {
