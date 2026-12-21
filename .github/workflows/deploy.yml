@@ -10,6 +10,7 @@ permissions:
 jobs:
   deploy:
     permissions:
+      contents: write
       pages: write
       id-token: write
     runs-on: ubuntu-latest
@@ -41,3 +42,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+      - name: Update latest tag
+        run: |
+          git tag -f latest "$GITHUB_SHA"
+          git push origin refs/tags/latest --force
