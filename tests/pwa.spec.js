@@ -16,7 +16,9 @@ function collectErrors(page) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
+    if (msg.type() !== "error") return;
+    if ((msg.location().url || "").includes("offline-probe-")) return;
+    errors.push(msg.text());
   });
   return errors;
 }
@@ -200,7 +202,15 @@ test("3. editor funciona offline após reload controlado", async ({ page, contex
     await expect(page.locator(".cm-line.cm-heading")).toHaveText("Offline");
     await expect(page.locator(".cm-strong")).toHaveText("forte");
     await expect(page.locator("input.cm-task-checkbox")).toHaveCount(1);
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    const offlineProbeFailed = await page.evaluate(async () => {
+      try {
+        await fetch(`offline-probe-${Date.now()}.txt`, { cache: "no-store" });
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(offlineProbeFailed).toBe(true);
     expect(await copyViaButton(page)).toBe(doc);
     expect(errors).toEqual([]);
   } finally {

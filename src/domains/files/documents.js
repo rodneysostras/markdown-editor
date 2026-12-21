@@ -1,35 +1,20 @@
+import { emit } from "../../app/events.js";
 import { state } from "../../app/state.js";
 import { DOCS_MARKDOWN } from "../docs/guide.js";
 import { setEditorFrozen } from "../editor/editor.js";
 import { updateDocCount } from "../layout/layout.js";
 import { renderOutline } from "../outline/outline.js";
 import { renderTasks } from "../tasks/tasks.js";
-import { flushSave, scheduleSave } from "./autosave.js";
+import { scheduleSave } from "./autosave.js";
 import {
-  closeInvalidShare,
-  closeNotFound,
-  closeShareLimit,
-  openInvalidShare,
-  openNotFound,
-} from "./dialog-controls.js";
-import { getHandle, readHandleText } from "./handles.js";
-import {
-  appRouteUrl,
   DOCS_ROUTE,
-  decodeSharedRoute,
   getCurrentRoute,
-  getHandledHref,
-  isDocsRoute,
   isSharedRoute,
-  routeFromHash,
   setCurrentRoute,
-  setHandledHref,
-  setHistoryUrl,
 } from "./routes.js";
 import {
   cancelSaveTimer,
   loadEditorDocument,
-  resetToEmptyDocument,
   showFileStatus,
   showStatus,
 } from "./storage.js";
@@ -43,17 +28,28 @@ export {
 } from "./dialog-controls.js";
 export { openDroppedFile } from "./drop.js";
 
-export function applyRouteDocument(handle, route, text) {
+function emitDocumentOpen() {
+  emit("document-open", {
+    document: {
+      id: state.docId,
+      name: state.fileName,
+      readOnly: state.readOnly,
+    },
+  });
+}
+
+export function applyDocument(doc) {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = handle;
-  state.fileName = handle.name;
-  state.readOnly = false;
+  state.docId = doc.id;
+  state.fileName = doc.name;
+  state.readOnly = doc.readOnly;
   state.frozen = false;
-  setCurrentRoute(route);
-  loadEditorDocument(text);
-  showFileStatus("Salvo");
+  setCurrentRoute(doc.id ?? null);
+  loadEditorDocument(doc.text);
+  showFileStatus(doc.readOnly ? "Somente leitura" : "Salvo");
+  emitDocumentOpen();
 }
 
 export function showSharedStatus() {
@@ -69,20 +65,21 @@ export function applySharedDocument(route, text) {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = null;
+  state.docId = null;
   state.fileName = "";
   state.readOnly = true;
   state.frozen = false;
   setCurrentRoute(route);
   loadEditorDocument(text);
   showSharedStatus();
+  emitDocumentOpen();
 }
 
 export function applyDocsDocument() {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = null;
+  state.docId = null;
   state.fileName = DOCS_ROUTE;
   state.readOnly = true;
   state.frozen = true;
@@ -92,104 +89,15 @@ export function applyDocsDocument() {
   state.view.scrollDOM.scrollTop = 0;
   state.view.scrollDOM.scrollLeft = 0;
   showFileStatus("Somente leitura");
-}
-
-export function openDocsRoute() {
-  closeShareLimit();
-  closeNotFound();
-  closeInvalidShare();
-  applyDocsDocument();
-}
-
-export function openSharedRoute(route) {
-  const text = decodeSharedRoute(route);
-  if (text === null) {
-    resetToEmptyDocument();
-    openInvalidShare();
-    return false;
-  }
-  closeNotFound();
-  closeInvalidShare();
-  applySharedDocument(route, text);
-  return true;
-}
-
-export async function openRoute(route, token = state.navigationToken) {
-  const handle = await getHandle(route);
-  if (token !== state.navigationToken) return false;
-  if (!handle) {
-    resetToEmptyDocument();
-    openNotFound(route);
-    return false;
-  }
-  const read = await readHandleText(handle);
-  if (token !== state.navigationToken) return false;
-  if (read.text === null) {
-    resetToEmptyDocument();
-    openNotFound(route);
-    return false;
-  }
-  applyRouteDocument(handle, route, read.text);
-  return true;
-}
-
-export function restoreRouteUrl() {
-  const route = getCurrentRoute();
-  if (!route) return;
-  if (location.protocol !== "http:" && location.protocol !== "https:") return;
-  setHistoryUrl(appRouteUrl(route));
-}
-
-export async function handlePopState(token) {
-  const route = routeFromHash();
-  if (route && route === getCurrentRoute()) return;
-  if (state.fileHandle && !state.readOnly) {
-    const ok = await flushSave();
-    if (token !== state.navigationToken) return;
-    if (!ok) {
-      restoreRouteUrl();
-      return;
-    }
-  }
-  closeShareLimit();
-  if (isDocsRoute(route)) {
-    openDocsRoute();
-    return;
-  }
-  if (!route) {
-    resetToEmptyDocument();
-    closeNotFound();
-    closeInvalidShare();
-    return;
-  }
-  if (isSharedRoute(route)) {
-    closeNotFound();
-    closeInvalidShare();
-    openSharedRoute(route);
-    return;
-  }
-  closeInvalidShare();
-  closeNotFound();
-  await openRoute(route, token);
-}
-
-export function onLocationChange() {
-  if (location.href === getHandledHref()) return;
-  setHandledHref(location.href);
-  const token = ++state.navigationToken;
-  void handlePopState(token);
-}
-
-export function initDocuments() {
-  window.addEventListener("popstate", onLocationChange);
-  window.addEventListener("hashchange", onLocationChange);
+  emitDocumentOpen();
 }
 
 export function onDocumentChange() {
   renderOutline();
   renderTasks();
   updateDocCount();
+  emit("document-change", { text: state.view.state.doc.toString() });
   if (state.openingFile) return;
-  if (state.fileHandle) scheduleSave();
+  if (state.docId) scheduleSave();
   else if (isSharedRoute(getCurrentRoute())) showSharedStatus();
 }

@@ -1,12 +1,11 @@
-import { state } from "../../app/state.js";
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
+import { currentGeneration, state } from "../../app/state.js";
 import {
   clearMissingRoute,
   closeInvalidShare,
   closeNotFound,
   closeShareLimit,
-  docsDialog,
-  notFoundDialog,
-  unsavedDialog,
 } from "./dialog-controls.js";
 import { finishDocsDialog } from "./docs-confirm.js";
 import { openDroppedFile } from "./drop.js";
@@ -14,52 +13,30 @@ import { locateMissingFile } from "./locate.js";
 import { downloadCurrent, finishUnsaved, showWarning } from "./storage.js";
 
 function bindDialogButtons() {
-  document
-    .getElementById("unsaved-cancel")
-    .addEventListener("click", () => finishUnsaved("cancel"));
-  document
-    .getElementById("unsaved-save")
-    .addEventListener("click", () => finishUnsaved("save"));
-  document
-    .getElementById("unsaved-discard")
-    .addEventListener("click", () => finishUnsaved("discard"));
-  unsavedDialog.addEventListener("cancel", (event) => {
+  listen(byId("unsaved-cancel"), "click", () => finishUnsaved("cancel"));
+  listen(byId("unsaved-save"), "click", () => finishUnsaved("save"));
+  listen(byId("unsaved-discard"), "click", () => finishUnsaved("discard"));
+  listen(byId("unsaved-dialog"), "cancel", (event) => {
     event.preventDefault();
     finishUnsaved("cancel");
   });
-  document
-    .getElementById("docs-download")
-    .addEventListener("click", () => finishDocsDialog("download"));
-  document
-    .getElementById("docs-continue")
-    .addEventListener("click", () => finishDocsDialog("continue"));
-  document
-    .getElementById("docs-cancel")
-    .addEventListener("click", () => finishDocsDialog("cancel"));
-  docsDialog.addEventListener("cancel", (event) => {
+  listen(byId("docs-download"), "click", () => finishDocsDialog("download"));
+  listen(byId("docs-continue"), "click", () => finishDocsDialog("continue"));
+  listen(byId("docs-cancel"), "click", () => finishDocsDialog("cancel"));
+  listen(byId("docs-dialog"), "cancel", (event) => {
     event.preventDefault();
     finishDocsDialog("cancel");
   });
-  notFoundDialog.addEventListener("close", clearMissingRoute);
-  document
-    .getElementById("not-found-cancel")
-    .addEventListener("click", closeNotFound);
-  document
-    .getElementById("invalid-share-close")
-    .addEventListener("click", closeInvalidShare);
-  document
-    .getElementById("share-limit-cancel")
-    .addEventListener("click", closeShareLimit);
-  document
-    .getElementById("share-limit-download")
-    .addEventListener("click", () => {
-      closeShareLimit();
-      downloadCurrent(state.fileName || "markdown.md");
-      showWarning("Download iniciado");
-    });
-  document
-    .getElementById("not-found-locate")
-    .addEventListener("click", locateMissingFile);
+  listen(byId("not-found-dialog"), "close", clearMissingRoute);
+  listen(byId("not-found-cancel"), "click", closeNotFound);
+  listen(byId("invalid-share-close"), "click", closeInvalidShare);
+  listen(byId("share-limit-cancel"), "click", closeShareLimit);
+  listen(byId("share-limit-download"), "click", () => {
+    closeShareLimit();
+    downloadCurrent(state.fileName || "markdown.md");
+    showWarning("Download iniciado");
+  });
+  listen(byId("not-found-locate"), "click", locateMissingFile);
 }
 
 function carriesFiles(event) {
@@ -75,6 +52,7 @@ async function handleDrop(event) {
   event.stopPropagation();
   if (state.dropBusy) return;
   state.dropBusy = true;
+  const gen = currentGeneration();
   try {
     const items = [...event.dataTransfer.items];
     const files = [...event.dataTransfer.files];
@@ -83,7 +61,7 @@ async function handleDrop(event) {
       typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
     await openDroppedFile(items, files, fsa);
   } finally {
-    state.dropBusy = false;
+    if (gen === currentGeneration()) state.dropBusy = false;
   }
 }
 
@@ -94,6 +72,6 @@ function handleDragOver(event) {
 
 export function initDialogs() {
   bindDialogButtons();
-  window.addEventListener("dragover", handleDragOver);
-  window.addEventListener("drop", handleDrop, true);
+  listen(getRoot(), "dragover", handleDragOver);
+  listen(getRoot(), "drop", handleDrop, true);
 }

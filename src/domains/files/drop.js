@@ -1,22 +1,16 @@
-import { EditorState } from "@codemirror/state";
-import { state } from "../../app/state.js";
-import { editorExtensions } from "../editor/editor.js";
-import { updateDocCount } from "../layout/layout.js";
-import { renderOutline } from "../outline/outline.js";
-import { renderTasks } from "../tasks/tasks.js";
-import { bindHandleToRoute, readHandleText } from "./handles.js";
-import { setCurrentRoute } from "./routes.js";
+import { currentGeneration, state } from "../../app/state.js";
+import { applyDocument } from "./documents.js";
+import { getPersistence } from "./persistence.js";
 import {
   askUnsaved,
-  cancelSaveTimer,
   downloadCurrent,
   flushSave,
   hasUnsavedChanges,
-  showFileStatus,
   showWarning,
 } from "./storage.js";
 
 async function resolveDroppedFile(items, files, fsa) {
+  const gen = currentGeneration();
   let handles = [];
   try {
     const handlePromises = fsa
@@ -24,9 +18,12 @@ async function resolveDroppedFile(items, files, fsa) {
       : [];
     handles = fsa ? await Promise.all(handlePromises) : [];
   } catch {
-    showWarning("Não foi possível abrir o arquivo");
+    if (gen === currentGeneration()) {
+      showWarning("Não foi possível abrir o arquivo");
+    }
     return null;
   }
+  if (gen !== currentGeneration()) return null;
   const count = fsa ? handles.length : files.length;
   if (count > 1) {
     showWarning("Solte um arquivo por vez");
@@ -39,18 +36,19 @@ async function resolveDroppedFile(items, files, fsa) {
       showWarning("Só arquivos .md ou .markdown");
       return null;
     }
-    return { handle, name: handle.name };
+    return { file: null, handle };
   }
-  if (!/\.(md|markdown)$/i.test(files[0].name)) {
+  const file = files[0];
+  if (!/\.(md|markdown)$/i.test(file.name)) {
     showWarning("Só arquivos .md ou .markdown");
     return null;
   }
-  return { handle: null, name: files[0].name };
+  return { file, handle: null };
 }
 
 async function confirmReplaceCurrent() {
   if (state.frozen) return true;
-  if (state.fileHandle === null && hasUnsavedChanges()) {
+  if (state.docId === null && hasUnsavedChanges()) {
     const choice = await askUnsaved();
     if (choice === "cancel") return false;
     if (choice === "save") {
@@ -62,68 +60,33 @@ async function confirmReplaceCurrent() {
   return true;
 }
 
-async function readDroppedText(fsa, handle, files) {
-  if (fsa) {
-    const read = await readHandleText(handle);
-    if (read.reason === "permission") {
-      showWarning("Permissão para salvar negada");
-      return null;
-    }
-    if (read.reason === "read") {
-      showWarning("Não foi possível abrir o arquivo");
-      return null;
-    }
-    return read.text;
-  }
-  try {
-    return await files[0].text();
-  } catch {
-    showWarning("Não foi possível abrir o arquivo");
-    return null;
-  }
-}
-
-function setDroppedDocument(doc) {
-  state.openingFile = true;
-  try {
-    state.view.setState(
-      EditorState.create({ doc, extensions: editorExtensions }),
-    );
-  } finally {
-    state.openingFile = false;
-  }
-  renderOutline();
-  renderTasks();
-  updateDocCount();
-  state.lastSavedText = doc;
-  state.view.focus();
-  showFileStatus(state.readOnly ? "Somente leitura" : "Salvo");
-}
-
 export async function openDroppedFile(items, files, fsa) {
+  const gen = currentGeneration();
+  const stale = () => gen !== currentGeneration();
   const resolved = await resolveDroppedFile(items, files, fsa);
-  if (!resolved) return;
-  const { handle, name } = resolved;
-  if (!(await confirmReplaceCurrent())) return;
-  if (state.fileHandle !== null && !(await flushSave())) return;
-  const text = await readDroppedText(fsa, handle, files);
-  if (text === null) return;
-  cancelSaveTimer();
-  state.saveDirty = false;
-  state.lastWriteFailed = false;
-  state.fileHandle = fsa ? handle : null;
-  if (!fsa) setCurrentRoute(null);
-  state.fileName = name;
-  state.readOnly = !fsa;
-  state.frozen = false;
-  const doc = text.replace(/\r\n?/g, "\n");
-  setDroppedDocument(doc);
-  if (
-    fsa &&
-    (location.protocol === "http:" || location.protocol === "https:")
-  ) {
-    try {
-      await bindHandleToRoute(handle);
-    } catch {}
+  if (!resolved || stale()) return;
+  if (!(await confirmReplaceCurrent()) || stale()) return;
+  if (state.docId !== null && !(await flushSave())) return;
+  if (stale()) return;
+  let result;
+  try {
+    result = await getPersistence().importLocalFile({
+      file: resolved.file,
+      handle: resolved.handle,
+    });
+  } catch {
+    if (!stale()) showWarning("Não foi possível abrir o arquivo");
+    return;
   }
+  if (stale()) return;
+  if (result.reason === "permission") {
+    showWarning("Permissão para salvar negada");
+    return;
+  }
+  const doc = result.document;
+  if (!doc) {
+    showWarning("Não foi possível abrir o arquivo");
+    return;
+  }
+  applyDocument(doc);
 }

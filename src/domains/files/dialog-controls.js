@@ -1,31 +1,31 @@
+import { byId } from "../../app/dom.js";
 import { state } from "../../app/state.js";
 
-export const unsavedDialog = document.getElementById("unsaved-dialog");
-export const docsDialog = document.getElementById("docs-dialog");
-export const notFoundDialog = document.getElementById("not-found-dialog");
-const invalidShareDialog = document.getElementById("invalid-share-dialog");
-const shareLimitDialog = document.getElementById("share-limit-dialog");
-
 export function openInvalidShare() {
-  if (!invalidShareDialog.open) invalidShareDialog.showModal();
+  const dialog = byId("invalid-share-dialog");
+  if (!dialog.open) dialog.showModal();
 }
 
 export function closeInvalidShare() {
-  if (invalidShareDialog.open) invalidShareDialog.close();
+  const dialog = byId("invalid-share-dialog");
+  if (dialog.open) dialog.close();
 }
 
 export function closeShareLimit() {
-  if (shareLimitDialog.open) shareLimitDialog.close();
+  const dialog = byId("share-limit-dialog");
+  if (dialog.open) dialog.close();
 }
 
 export function openNotFound(route) {
   state.missingRoute = route;
-  if (!notFoundDialog.open) notFoundDialog.showModal();
+  const dialog = byId("not-found-dialog");
+  if (!dialog.open) dialog.showModal();
 }
 
 export function closeNotFound() {
   state.missingRoute = null;
-  if (notFoundDialog.open) notFoundDialog.close();
+  const dialog = byId("not-found-dialog");
+  if (dialog.open) dialog.close();
 }
 
 export function clearMissingRoute() {
@@ -34,10 +34,10 @@ export function clearMissingRoute() {
 
 export function isDialogOpen() {
   return (
-    unsavedDialog.open ||
-    docsDialog.open ||
-    notFoundDialog.open ||
-    invalidShareDialog.open ||
-    shareLimitDialog.open
+    byId("unsaved-dialog").open ||
+    byId("docs-dialog").open ||
+    byId("not-found-dialog").open ||
+    byId("invalid-share-dialog").open ||
+    byId("share-limit-dialog").open
   );
 }

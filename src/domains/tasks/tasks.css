@@ -1,9 +1,9 @@
-#tasks {
-  position: fixed;
+.md-editor #tasks {
+  position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(var(--tasks-w, 260px), 100vw - 48px);
+  width: min(var(--tasks-w, 260px), calc(100% - 48px));
   z-index: 20;
   box-sizing: border-box;
   padding: 12px 10px 16px;
@@ -21,23 +21,20 @@
     transform 0.18s ease,
     visibility 0s linear 0.18s;
 }
-
-#tasks.open {
+.md-editor #tasks.open {
   transform: translateX(0);
   visibility: visible;
   transition:
     transform 0.18s ease,
     visibility 0s;
 }
-
-.tasks-row {
+.md-editor .tasks-row {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-
-.tasks-drag-handle {
+.md-editor .tasks-drag-handle {
   flex: none;
   width: 10px;
   height: 20px;
@@ -52,30 +49,24 @@
   background-size: 5px 5px;
   background-position: 2px 3px;
 }
-
-.tasks-row:hover .tasks-drag-handle,
-.tasks-row:focus-within .tasks-drag-handle {
+.md-editor .tasks-row:hover .tasks-drag-handle,
+.md-editor .tasks-row:focus-within .tasks-drag-handle {
   opacity: 0.35;
 }
-
-.tasks-task.tasks-dragging {
+.md-editor .tasks-task.tasks-dragging {
   opacity: 0.45;
 }
-
-.tasks-task.tasks-dragging .tasks-drag-handle {
+.md-editor .tasks-task.tasks-dragging .tasks-drag-handle {
   cursor: grabbing;
   opacity: 0.45;
 }
-
-.tasks-task.tasks-drop-before {
+.md-editor .tasks-task.tasks-drop-before {
   box-shadow: 0 -2px 0 var(--accent);
 }
-
-.tasks-task.tasks-drop-after {
+.md-editor .tasks-task.tasks-drop-after {
   box-shadow: 0 2px 0 var(--accent);
 }
-
-.tasks-checkbox {
+.md-editor .tasks-checkbox {
   appearance: none;
   flex: none;
   width: var(--md-checkbox-size);
@@ -87,8 +78,7 @@
   background: var(--md-checkbox-bg);
   cursor: pointer;
 }
-
-.tasks-checkbox:checked {
+.md-editor .tasks-checkbox:checked {
   border-color: var(--md-checkbox-checked-bg);
   background-color: var(--md-checkbox-checked-bg);
   background-image: var(--md-checkbox-check-image);
@@ -96,18 +86,15 @@
   background-position: center;
   background-size: var(--md-checkbox-check-size);
 }
-
-.tasks-checkbox:focus-visible {
+.md-editor .tasks-checkbox:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-
-.tasks-checkbox:disabled {
+.md-editor .tasks-checkbox:disabled {
   opacity: 1;
   cursor: default;
 }
-
-.tasks-row .tasks-item {
+.md-editor .tasks-row .tasks-item {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;

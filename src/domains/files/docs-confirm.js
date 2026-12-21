@@ -1,17 +1,18 @@
+import { byId } from "../../app/dom.js";
 import { state } from "../../app/state.js";
-import { docsDialog } from "./dialog-controls.js";
 
 export function finishDocsDialog(choice) {
   if (!state.docsResolve) return;
   const resolve = state.docsResolve;
   state.docsResolve = null;
-  if (docsDialog.open) docsDialog.close();
+  const dialog = byId("docs-dialog");
+  if (dialog.open) dialog.close();
   resolve(choice);
 }
 
 export function askDocsNavigation() {
   return new Promise((resolve) => {
     state.docsResolve = resolve;
-    docsDialog.showModal();
+    byId("docs-dialog").showModal();
   });
 }

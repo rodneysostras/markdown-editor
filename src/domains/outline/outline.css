@@ -1,9 +1,9 @@
-#outline {
-  position: fixed;
+.md-editor #outline {
+  position: absolute;
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(var(--outline-w, 260px), 100vw - 48px);
+  width: min(var(--outline-w, 260px), calc(100% - 48px));
   z-index: 20;
   box-sizing: border-box;
   padding: 12px 10px 16px;
@@ -22,7 +22,7 @@
     visibility 0s linear 0.18s;
 }
 
-#outline.open {
+.md-editor #outline.open {
   transform: translateX(0);
   visibility: visible;
   transition:
@@ -30,7 +30,7 @@
     visibility 0s;
 }
 
-.outline-tree {
+.md-editor .outline-tree {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -38,18 +38,18 @@
   max-width: 100%;
 }
 
-.outline-tree li {
+.md-editor .outline-tree li {
   min-width: 0;
   max-width: 100%;
 }
 
-.outline-tree .outline-tree {
+.md-editor .outline-tree .outline-tree {
   margin-left: 12px;
   padding-left: 6px;
   border-left: 1px solid var(--border);
 }
 
-.outline-item {
+.md-editor .outline-item {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -71,16 +71,16 @@
   cursor: pointer;
 }
 
-.outline-item:hover {
+.md-editor .outline-item:hover {
   background: var(--btn-bg);
 }
 
-.outline-item:focus-visible {
+.md-editor .outline-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.outline-empty {
+.md-editor .outline-empty {
   margin: 4px 8px;
   color: var(--muted);
   font-size: 13px;

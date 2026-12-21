@@ -1,15 +1,7 @@
+import { byId, getRoot } from "../../app/dom.js";
 import { state } from "../../app/state.js";
 import { sizes } from "./resize.js";
 
-const topbar = document.getElementById("topbar");
-const outlineNav = document.getElementById("outline");
-const outlineToggle = document.getElementById("outline-toggle");
-const docCount = document.getElementById("doc-count");
-const copyButtonEl = document.getElementById("copy");
-const shareButtonEl = document.getElementById("share");
-const docsLinkEl = document.getElementById("docs-link");
-const tasksNav = document.getElementById("tasks");
-const tasksToggle = document.getElementById("tasks-toggle");
 let docCountWidth = 0;
 let copyWidth = 0;
 let shareButtonWidth = 28;
@@ -18,6 +10,11 @@ let outlineToggleWidth = 28;
 let tasksToggleWidth = 28;
 
 export function measureHeaderParts() {
+  const copyButtonEl = byId("copy");
+  const outlineToggle = byId("outline-toggle");
+  const tasksToggle = byId("tasks-toggle");
+  const shareButtonEl = byId("share");
+  const docsLinkEl = byId("docs-link");
   if (
     getComputedStyle(copyButtonEl).display !== "none" &&
     copyButtonEl.textContent === "Copiar markdown"
@@ -39,6 +36,7 @@ export function measureHeaderParts() {
 }
 
 export function measureDocCount() {
+  const docCount = byId("doc-count");
   docCount.style.display = "flex";
   docCountWidth = docCount.getBoundingClientRect().width;
 }
@@ -53,6 +51,7 @@ function headerWidthFor(vw, outlineOpen, tasksOpen) {
 }
 
 function updateToggleClasses(headerWidth, outlineOpen, tasksOpen) {
+  const topbar = byId("topbar");
   const compact = headerWidth < 300;
   topbar.classList.toggle("compact", compact);
   let onlyOutline = false;
@@ -83,6 +82,10 @@ function compactShareRowWidth() {
 }
 
 function updateActionVisibility(vw, headerWidth, compact) {
+  const copyButtonEl = byId("copy");
+  const docCount = byId("doc-count");
+  const shareButtonEl = byId("share");
+  const docsLinkEl = byId("docs-link");
   const shareMinWidth = compact ? compactShareRowWidth() : 0;
   const showShare = !compact || headerWidth >= shareMinWidth;
   shareButtonEl.style.display = showShare ? "" : "none";
@@ -130,7 +133,9 @@ function updateActionVisibility(vw, headerWidth, compact) {
 }
 
 export function fitHeader() {
-  const vw = window.innerWidth;
+  const vw = getRoot().clientWidth;
+  const outlineNav = byId("outline");
+  const tasksNav = byId("tasks");
   const outlineOpen = outlineNav.classList.contains("open");
   const tasksOpen = tasksNav.classList.contains("open");
   const headerWidth = headerWidthFor(vw, outlineOpen, tasksOpen);
@@ -139,6 +144,7 @@ export function fitHeader() {
 }
 
 export function updateDocCount() {
+  const docCount = byId("doc-count");
   const doc = state.view.state.doc;
   const text = doc.toString();
   const lineCount = text.length === 0 ? 0 : doc.lines;

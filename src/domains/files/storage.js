@@ -1,10 +1,11 @@
 import { EditorState } from "@codemirror/state";
+import { byId } from "../../app/dom.js";
 import { state } from "../../app/state.js";
 import { editorExtensions } from "../editor/editor.js";
 import { updateDocCount } from "../layout/layout.js";
 import { renderOutline } from "../outline/outline.js";
 import { renderTasks } from "../tasks/tasks.js";
-import { closeShareLimit, unsavedDialog } from "./dialog-controls.js";
+import { closeShareLimit } from "./dialog-controls.js";
 import { setCurrentRoute } from "./routes.js";
 import { cancelSaveTimer, showStatus } from "./status.js";
 
@@ -27,14 +28,15 @@ export function finishUnsaved(choice) {
   if (!state.unsavedResolve) return;
   const resolve = state.unsavedResolve;
   state.unsavedResolve = null;
-  if (unsavedDialog.open) unsavedDialog.close();
+  const dialog = byId("unsaved-dialog");
+  if (dialog.open) dialog.close();
   resolve(choice);
 }
 
 export function askUnsaved() {
   return new Promise((resolve) => {
     state.unsavedResolve = resolve;
-    unsavedDialog.showModal();
+    byId("unsaved-dialog").showModal();
   });
 }
 
@@ -47,7 +49,7 @@ export function resetToEmptyDocument() {
   cancelSaveTimer();
   state.saveDirty = false;
   state.lastWriteFailed = false;
-  state.fileHandle = null;
+  state.docId = null;
   state.fileName = "";
   state.readOnly = false;
   state.frozen = false;

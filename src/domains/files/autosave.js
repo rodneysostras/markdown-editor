@@ -1,10 +1,12 @@
-import { state } from "../../app/state.js";
-import { unsavedDialog } from "./dialog-controls.js";
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
+import { currentGeneration, state } from "../../app/state.js";
 import { downloadCurrent } from "./download.js";
+import { getPersistence } from "./persistence.js";
 import { cancelSaveTimer, showFileStatus, showWarning } from "./status.js";
 
 export function scheduleSave() {
-  if (!state.fileHandle || state.readOnly) return;
+  if (!state.docId || state.readOnly) return;
   showFileStatus("Salvando…");
   cancelSaveTimer();
   const token = state.saveToken;
@@ -16,38 +18,32 @@ export function scheduleSave() {
   }, 500);
 }
 
-async function writeHandleText(handle, text) {
-  let w = null;
-  try {
-    w = await handle.createWritable();
-    await w.write(text);
-    await w.close();
-    return true;
-  } catch {
-    if (w) {
-      try {
-        await w.abort?.();
-      } catch {}
-    }
-    return false;
-  }
-}
-
 export function runWrites() {
   if (state.writeLoop) return state.writeLoop;
+  const gen = currentGeneration();
   const loop = (async () => {
-    while (state.saveDirty && state.fileHandle) {
+    while (state.saveDirty && state.docId && gen === currentGeneration()) {
       state.saveDirty = false;
-      const handle = state.fileHandle;
+      const docId = state.docId;
       const text = state.view.state.doc.toString();
-      if (!(await writeHandleText(handle, text))) {
-        if (handle !== state.fileHandle) continue;
+      let saved = false;
+      try {
+        saved = await getPersistence().save(
+          { id: docId, name: state.fileName, readOnly: false },
+          text,
+        );
+      } catch {
+        saved = false;
+      }
+      if (gen !== currentGeneration()) break;
+      if (!saved) {
+        if (docId !== state.docId) continue;
         state.lastWriteFailed = true;
         state.saveDirty = false;
         showFileStatus("Falha ao salvar");
         break;
       }
-      if (handle !== state.fileHandle) continue;
+      if (docId !== state.docId) continue;
       state.lastSavedText = text;
       state.lastWriteFailed = false;
       if (
@@ -62,27 +58,29 @@ export function runWrites() {
     }
   })();
   state.writeLoop = loop.finally(() => {
-    state.writeLoop = null;
+    if (gen === currentGeneration()) state.writeLoop = null;
   });
   return state.writeLoop;
 }
 
 function documentMatchesSaved() {
   return (
-    state.view.state.doc.toString() === state.lastSavedText &&
+    state.view?.state.doc.toString() === state.lastSavedText &&
     !state.lastWriteFailed
   );
 }
 
 export async function flushSave() {
-  if (!state.fileHandle || state.readOnly) return false;
+  const gen = currentGeneration();
+  if (!state.docId || state.readOnly) return false;
   if (state.saveTimer !== null) {
     cancelSaveTimer();
     state.saveDirty = true;
   }
   let retriedAfterFailure = false;
   while (
-    state.fileHandle &&
+    gen === currentGeneration() &&
+    state.docId &&
     (state.saveDirty ||
       state.writeLoop !== null ||
       !documentMatchesSaved() ||
@@ -106,12 +104,13 @@ export async function flushSave() {
       }
       await runWrites();
     }
+    if (gen !== currentGeneration()) return false;
     if (state.saveTimer !== null) {
       cancelSaveTimer();
       state.saveDirty = true;
     }
   }
-  return documentMatchesSaved();
+  return gen === currentGeneration() && documentMatchesSaved();
 }
 
 function nothingPending() {
@@ -119,14 +118,14 @@ function nothingPending() {
     state.saveTimer === null &&
     state.writeLoop === null &&
     !state.saveDirty &&
-    state.view.state.doc.toString() === state.lastSavedText &&
+    state.view?.state.doc.toString() === state.lastSavedText &&
     !state.lastWriteFailed
   );
 }
 
 function saveSettled() {
   return (
-    state.view.state.doc.toString() === state.lastSavedText &&
+    state.view?.state.doc.toString() === state.lastSavedText &&
     state.writeLoop === null &&
     !state.saveDirty &&
     state.saveTimer === null
@@ -134,7 +133,8 @@ function saveSettled() {
 }
 
 export async function saveNow() {
-  if (state.fileHandle !== null && !state.readOnly) {
+  const gen = currentGeneration();
+  if (state.docId !== null && !state.readOnly) {
     if (nothingPending()) {
       showFileStatus("Salvo");
       return;
@@ -146,10 +146,11 @@ export async function saveNow() {
     showFileStatus("Salvando…");
     if (!state.savingPromise) {
       state.savingPromise = flushSave().finally(() => {
-        state.savingPromise = null;
+        if (gen === currentGeneration()) state.savingPromise = null;
       });
     }
     await state.savingPromise;
+    if (gen !== currentGeneration()) return;
     if (saveSettled()) {
       state.lastWriteFailed = false;
       showFileStatus("Salvo");
@@ -172,16 +173,16 @@ function handleSaveKeydown(event) {
     return;
   }
   event.preventDefault();
-  if (event.repeat || unsavedDialog.open) return;
+  if (event.repeat || byId("unsaved-dialog").open) return;
   void saveNow();
 }
 
 export function initStorage() {
-  document.addEventListener("keydown", handleSaveKeydown);
-  document.addEventListener("visibilitychange", () => {
+  listen(getRoot(), "keydown", handleSaveKeydown);
+  listen(document, "visibilitychange", () => {
     if (document.visibilityState === "hidden") void flushSave();
   });
-  window.addEventListener("pagehide", () => {
+  listen(window, "pagehide", () => {
     void flushSave();
   });
 }

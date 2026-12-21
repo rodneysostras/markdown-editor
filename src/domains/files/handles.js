@@ -1,10 +1,4 @@
-import {
-  appRouteUrl,
-  isLocalRoute,
-  localRouteForName,
-  setCurrentRoute,
-  setHistoryUrl,
-} from "./routes.js";
+import { isLocalRoute, localRouteForName } from "./routes.js";
 
 export async function openHandleDb() {
   return new Promise((resolve, reject) => {
@@ -82,6 +76,34 @@ export async function persistHandle(route, handle) {
   }
 }
 
+export async function removeHandle(route) {
+  let db = null;
+  try {
+    db = await openHandleDb();
+    await new Promise((resolve, reject) => {
+      let transaction;
+      try {
+        transaction = db.transaction("handles", "readwrite");
+        transaction.objectStore("handles").delete(route);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () =>
+        reject(transaction.error || new Error("aborted"));
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try {
+      db?.close();
+    } catch {}
+  }
+}
+
 export async function sameEntry(a, b) {
   try {
     if (a && b && typeof a.isSameEntry === "function")
@@ -103,20 +125,6 @@ export async function routeForHandle(handle, preferredRoute = null) {
     if (!existing) return route;
     if (await sameEntry(handle, existing)) return route;
   }
-}
-
-export async function bindHandleToRoute(
-  handle,
-  { preferredRoute = null, history = "push" } = {},
-) {
-  const route = await routeForHandle(handle, preferredRoute);
-  if (!route) return null;
-  await persistHandle(route, handle);
-  if (location.protocol === "http:" || location.protocol === "https:") {
-    setHistoryUrl(appRouteUrl(route), history);
-  }
-  setCurrentRoute(route);
-  return route;
 }
 
 export async function requestFilePermission(handle) {

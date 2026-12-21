@@ -1,5 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
+import { byId, getRoot } from "../../app/dom.js";
+import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import { isDialogOpen } from "../files/dialog-controls.js";
 import {
@@ -9,10 +11,6 @@ import {
 } from "../layout/layout.js";
 import { setTasksOpen } from "../tasks/tasks.js";
 
-const outlineNav = document.getElementById("outline");
-const outlineToggle = document.getElementById("outline-toggle");
-const outlineResize = document.getElementById("outline-resize");
-const tasksNav = document.getElementById("tasks");
 const OUTLINE_SKIP = new Set([
   "EmphasisMark",
   "StrikethroughMark",
@@ -67,6 +65,7 @@ export function outlineHeadings(docState) {
 }
 
 export function renderOutline() {
+  const outlineNav = byId("outline");
   const headings = outlineHeadings(state.view.state);
   outlineNav.replaceChildren();
   if (headings.length === 0) {
@@ -102,9 +101,12 @@ export function renderOutline() {
 }
 
 export function setOutlineOpen(open) {
+  const outlineNav = byId("outline");
+  const outlineToggle = byId("outline-toggle");
+  const outlineResize = byId("outline-resize");
   const restoreFocus = !open && outlineNav.contains(document.activeElement);
   outlineNav.classList.toggle("open", open);
-  document.body.classList.toggle("outline-open", open);
+  getRoot().classList.toggle("outline-open", open);
   outlineNav.setAttribute("aria-hidden", String(!open));
   outlineNav.toggleAttribute("inert", !open);
   outlineToggle.setAttribute("aria-expanded", String(open));
@@ -116,6 +118,8 @@ export function setOutlineOpen(open) {
 
 function handleEscape(event) {
   if (event.key !== "Escape" || isDialogOpen()) return;
+  const outlineNav = byId("outline");
+  const tasksNav = byId("tasks");
   const tasksOpen = tasksNav.classList.contains("open");
   const outlineOpen = outlineNav.classList.contains("open");
   if (!tasksOpen && !outlineOpen) return;
@@ -131,11 +135,13 @@ function handleEscape(event) {
 }
 
 export function initOutline() {
-  attachResize(outlineResize, "outline");
-  outlineToggle.addEventListener("click", () => {
+  const outlineNav = byId("outline");
+  const outlineToggle = byId("outline-toggle");
+  attachResize(byId("outline-resize"), "outline");
+  listen(outlineToggle, "click", () => {
     setOutlineOpen(!outlineNav.classList.contains("open"));
   });
-  outlineNav.addEventListener("click", (event) => {
+  listen(outlineNav, "click", (event) => {
     if (!(event.target instanceof Element)) return;
     const item = event.target.closest(".outline-item");
     if (!item || !outlineNav.contains(item)) return;
@@ -147,5 +153,5 @@ export function initOutline() {
       effects: EditorView.scrollIntoView(line.from, { y: "start" }),
     });
   });
-  document.addEventListener("keydown", handleEscape);
+  listen(getRoot(), "keydown", handleEscape);
 }

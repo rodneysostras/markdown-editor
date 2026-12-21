@@ -1,4 +1,4 @@
-:root {
+.md-editor {
   color-scheme: light dark;
   --bg: #fffdf7;
   --fg: #1f2328;
@@ -18,13 +18,11 @@
   --alert-warning: var(--md-alert-warning);
   --alert-caution: var(--md-alert-caution);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --outline-w: 260px;
-  --tasks-w: 260px;
   --topbar-h: 48px;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  .md-editor {
     --bg: #1e1e1e;
     --fg: #e6e6e6;
     --caret: #7aa2f7;

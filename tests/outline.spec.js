@@ -405,7 +405,7 @@ test("12. clicar num título rola sem mover o cursor", async ({ page }) => {
   await expect(headingLine(page, "Começo")).toBeVisible();
 
   await nav.getByRole("button", { name: "Alvo", exact: true }).click();
-  await expect.poll(() => sc.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => sc.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
   const target = headingLine(page, "Alvo");
   await expect(target).toBeVisible();
   expect(await target.textContent()).toBe("Alvo");
