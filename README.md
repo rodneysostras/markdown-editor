@@ -21,6 +21,68 @@ Pensado para issue descriptions, documentação e notas no GitHub, onde o que vo
 - **PWA offline** — instalável como app em janela própria e funcional offline depois do primeiro acesso.
 - **Build single-file com PWA** — o build Vite gera um único `dist/index.html` com CSS e JavaScript inline, além do service worker e manifest da PWA; o resultado funciona aberto direto do disco ou publicado em qualquer host estático.
 
+## Uso embutido
+
+O editor pode ser montado em qualquer página, sem o boot standalone. Imports disponíveis:
+
+```js
+import { mountMarkdownEditor } from "markdown-editor/app";
+import { assertPersistence } from "markdown-editor/storage";
+import { localPersistence } from "markdown-editor/storage/local";
+```
+
+Monte em um container com altura definida (o editor ocupa 100% da largura e da altura do container):
+
+```html
+<div id="editor" style="height: 480px; width: 800px"></div>
+```
+
+```js
+const editor = mountMarkdownEditor(document.getElementById("editor"), {
+  persistence: assertPersistence(myPersistence), // opcional; padrão: localPersistence
+  shareLinks: false, // opcional; padrão: false
+});
+```
+
+### Contrato de persistência
+
+Objeto com cinco métodos assíncronos, validado por `assertPersistence` (exportado de `markdown-editor/storage`):
+
+- `open(id) => Promise<Document|null>`
+- `create({ name?, text? }) => Promise<Document|null>`
+- `save(doc, text) => Promise<boolean>`
+- `remove(id) => Promise<boolean>`
+- `importLocalFile({ file?, handle?, preferredId? }) => Promise<{ document, reason }>`
+
+`Document` é `{ id: string|null, name: string, text: string, readOnly: boolean }`. `importLocalFile` retorna `{ document: Document|null, reason: "permission"|"read"|null }`. `localPersistence` é a implementação padrão baseada em File System Access API (arquivos `.md`).
+
+### Eventos
+
+`editor.on(event, handler)` devolve uma função para cancelar a inscrição:
+
+- `document-change` — `{ text }` a cada edição.
+- `document-open` — `{ document: { id, name, readOnly } }` ao abrir, criar ou importar.
+- `save-status` — `{ status: "saving"|"saved"|"failed"|"readonly", name }`.
+
+### Controller
+
+- `destroy()` — remove o DOM injetado, cancela timers, limpa listeners e permite remontar.
+- `on(event, handler)` — assina eventos; retorna função de cancelamento.
+- `getText()` — texto atual do documento.
+- `getDocument()` — `{ id, name, readOnly }` do documento atual.
+- `open(id)` — abre via persistência; resolve `true` se o documento existir.
+- `create(input)` — cria via persistência e retorna o `Document` (ou `null`).
+- `importFile(source)` — importa via `persistence.importLocalFile(source)` e retorna `{ document, reason }`.
+- `save()` — salva agora (Ctrl+S); em documento somente leitura, baixa o `.md`.
+- `flush()` — aguarda gravações pendentes e resolve `true` se estiver salvo.
+
+### Slot e isolamento
+
+- `[data-editor-slot="topbar"]` fica disponível dentro do editor para ações do host; o slot vazio não ocupa espaço.
+- O modo mounted não altera URL/hash, não registra service worker nem injeta `<base>`; isso fica no boot standalone.
+- O botão de compartilhar fica oculto a menos que `shareLinks: true` seja passado.
+- Uma instância por página: uma segunda chamada lança `Markdown editor already mounted`; chame `destroy()` antes de remontar.
+
 ## Desenvolvimento
 
 Requisitos: Node.js 24+ e npm. Os testes E2E usam Microsoft Edge (`channel: "msedge"`); se não estiver instalado, rode `npx playwright install msedge`.
