@@ -1,3 +1,4 @@
+import { emit } from "../../app/events.js";
 import { listen } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import { updateDocCount } from "../layout/layout.js";
@@ -50,6 +51,13 @@ export function applyDocument(doc) {
   setCurrentRoute(doc.id ?? null);
   loadEditorDocument(doc.text);
   showFileStatus(doc.readOnly ? "Somente leitura" : "Salvo");
+  emit("document-open", {
+    document: {
+      id: state.docId,
+      name: state.fileName,
+      readOnly: state.readOnly,
+    },
+  });
 }
 
 export function showSharedStatus() {
@@ -71,6 +79,13 @@ export function applySharedDocument(route, text) {
   setCurrentRoute(route);
   loadEditorDocument(text);
   showSharedStatus();
+  emit("document-open", {
+    document: {
+      id: state.docId,
+      name: state.fileName,
+      readOnly: state.readOnly,
+    },
+  });
 }
 
 export function openSharedRoute(route) {
@@ -150,6 +165,7 @@ export function onDocumentChange() {
   renderOutline();
   renderTasks();
   updateDocCount();
+  emit("document-change", { text: state.view.state.doc.toString() });
   if (state.openingFile) return;
   if (state.docId) scheduleSave();
   else if (isSharedRoute(getCurrentRoute())) showSharedStatus();

@@ -1,5 +1,5 @@
 import { byId, getRoot } from "../../app/dom.js";
-import { listen } from "../../app/lifecycle.js";
+import { listen, onCleanup } from "../../app/lifecycle.js";
 import { state } from "../../app/state.js";
 import { appRouteUrl, sharedRouteForText } from "../files/routes.js";
 import { showWarning } from "../files/status.js";
@@ -8,18 +8,36 @@ const SHARE_FEEDBACK_MS = 2000;
 const SHARE_WARN_URL_LENGTH = 2000;
 const SHARE_MAX_URL_LENGTH = 32000;
 let shareFeedbackTimer = null;
+let copyFeedbackTimer = null;
 let copying = false;
 let sharing = false;
+let generation = 0;
+
+function resetTimers() {
+  generation++;
+  if (shareFeedbackTimer !== null) {
+    clearTimeout(shareFeedbackTimer);
+    shareFeedbackTimer = null;
+  }
+  if (copyFeedbackTimer !== null) {
+    clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = null;
+  }
+  copying = false;
+  sharing = false;
+}
 
 function clearShareFeedback() {
   if (shareFeedbackTimer !== null) {
     clearTimeout(shareFeedbackTimer);
     shareFeedbackTimer = null;
   }
-  const shareButtonEl = byId("share");
+  const shareButtonEl = getRoot().querySelector("#share");
+  if (!shareButtonEl) return;
   shareButtonEl.classList.remove("copied");
   shareButtonEl.removeAttribute("aria-describedby");
-  byId("share-tooltip").hidden = true;
+  const shareTooltip = getRoot().querySelector("#share-tooltip");
+  if (shareTooltip) shareTooltip.hidden = true;
 }
 
 function showShareFeedback() {
@@ -39,15 +57,22 @@ function showShareFeedback() {
 async function copyDocument() {
   if (copying) return;
   copying = true;
+  const token = generation;
   const copyButtonEl = byId("copy");
+  let label = "Copiar markdown";
   try {
     await navigator.clipboard.writeText(state.view.state.doc.toString());
-    copyButtonEl.textContent = "Copiado";
+    label = "Copiado";
   } catch {
-    copyButtonEl.textContent = "Não foi possível copiar";
+    label = "Não foi possível copiar";
   }
-  setTimeout(() => {
-    copyButtonEl.textContent = "Copiar markdown";
+  if (token !== generation) return;
+  copyButtonEl.textContent = label;
+  if (copyFeedbackTimer !== null) clearTimeout(copyFeedbackTimer);
+  copyFeedbackTimer = setTimeout(() => {
+    copyFeedbackTimer = null;
+    const button = getRoot().querySelector("#copy");
+    if (button) button.textContent = "Copiar markdown";
     copying = false;
   }, 1500);
 }
@@ -60,6 +85,7 @@ async function shareDocument() {
     return;
   }
   sharing = true;
+  const token = generation;
   try {
     const url = appRouteUrl(
       sharedRouteForText(state.view.state.doc.toString()),
@@ -72,9 +98,10 @@ async function shareDocument() {
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      showWarning("Não foi possível copiar o link");
+      if (token === generation) showWarning("Não foi possível copiar o link");
       return;
     }
+    if (token !== generation) return;
     showWarning(
       url.length > SHARE_WARN_URL_LENGTH
         ? "Link copiado · pode falhar em alguns apps"
@@ -82,11 +109,15 @@ async function shareDocument() {
     );
     showShareFeedback();
   } finally {
-    sharing = false;
+    if (token === generation) sharing = false;
   }
 }
 
-export function initTopbar() {
+export function initTopbar({ shareLinks = false } = {}) {
+  resetTimers();
   listen(byId("copy"), "click", copyDocument);
-  listen(byId("share"), "click", shareDocument);
+  const shareButtonEl = byId("share");
+  shareButtonEl.hidden = !shareLinks;
+  if (shareLinks) listen(shareButtonEl, "click", shareDocument);
+  onCleanup(resetTimers);
 }

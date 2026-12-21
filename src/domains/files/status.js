@@ -1,4 +1,5 @@
 import { byId } from "../../app/dom.js";
+import { emit } from "../../app/events.js";
 import { state } from "../../app/state.js";
 
 export function showStatus(text, alert = "") {
@@ -17,10 +18,21 @@ export function showStatus(text, alert = "") {
   statusEl.replaceChildren(`${text} - `, span);
 }
 
+const SAVE_STATUS = {
+  "Salvando…": "saving",
+  Salvo: "saved",
+  "Falha ao salvar": "failed",
+  "Somente leitura": "readonly",
+};
+
 export function showFileStatus(status) {
   state.currentFileStatus = `${state.fileName} · ${status}`;
   state.currentStatusAlert = "";
   showStatus(state.currentFileStatus);
+  emit("save-status", {
+    status: SAVE_STATUS[status] ?? status,
+    name: state.fileName,
+  });
 }
 
 export function showWarning(text) {

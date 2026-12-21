@@ -58,7 +58,7 @@ export function runWrites() {
 
 function documentMatchesSaved() {
   return (
-    state.view.state.doc.toString() === state.lastSavedText &&
+    state.view?.state.doc.toString() === state.lastSavedText &&
     !state.lastWriteFailed
   );
 }
@@ -108,14 +108,14 @@ function nothingPending() {
     state.saveTimer === null &&
     state.writeLoop === null &&
     !state.saveDirty &&
-    state.view.state.doc.toString() === state.lastSavedText &&
+    state.view?.state.doc.toString() === state.lastSavedText &&
     !state.lastWriteFailed
   );
 }
 
 function saveSettled() {
   return (
-    state.view.state.doc.toString() === state.lastSavedText &&
+    state.view?.state.doc.toString() === state.lastSavedText &&
     state.writeLoop === null &&
     !state.saveDirty &&
     state.saveTimer === null

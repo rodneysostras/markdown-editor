@@ -121,6 +121,10 @@
 
 .md-editor #outline-toggle:hover,
 .md-editor #tasks-toggle:hover,
+.md-editor #share[hidden] {
+  display: none;
+}
+
 .md-editor #share:hover {
   opacity: 1;
 }
