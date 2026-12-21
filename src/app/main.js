@@ -1,23 +1,30 @@
-import { initEditor } from "../domains/editor/editor.js";
-import { initDialogs } from "../domains/files/dialogs.js";
-import {
-  initDocuments,
-  onDocumentChange,
-  openRoute,
-  openSharedRoute,
-} from "../domains/files/documents.js";
-import { isSharedRoute, readStartupRoute } from "../domains/files/routes.js";
-import { initStorage } from "../domains/files/storage.js";
-import {
-  applyLayout,
-  initLayout,
-  updateDocCount,
-} from "../domains/layout/layout.js";
-import { initTopbar } from "../domains/layout/topbar.js";
-import { initOutline, renderOutline } from "../domains/outline/outline.js";
-import { initTasks, renderTasks } from "../domains/tasks/tasks.js";
+import { editorTemplate } from "./template.js";
 import "./app.css";
 import "./pwa.js";
+
+document.body.insertAdjacentHTML("beforeend", editorTemplate);
+
+const [
+  { initEditor },
+  { initDialogs },
+  { initDocuments, onDocumentChange, openRoute, openSharedRoute },
+  { isSharedRoute, readStartupRoute },
+  { initStorage },
+  { applyLayout, initLayout, updateDocCount },
+  { initTopbar },
+  { initOutline, renderOutline },
+  { initTasks, renderTasks },
+] = await Promise.all([
+  import("../domains/editor/editor.js"),
+  import("../domains/files/dialogs.js"),
+  import("../domains/files/documents.js"),
+  import("../domains/files/routes.js"),
+  import("../domains/files/storage.js"),
+  import("../domains/layout/layout.js"),
+  import("../domains/layout/topbar.js"),
+  import("../domains/outline/outline.js"),
+  import("../domains/tasks/tasks.js"),
+]);
 
 initEditor({ onDocChange: onDocumentChange });
 initLayout();

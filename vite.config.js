@@ -1,12 +1,10 @@
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { viteSingleFile } from "vite-plugin-singlefile";
-import { includeHtml } from "./build/include-html.js";
 
 export default defineConfig({
   base: "./",
   plugins: [
-    includeHtml(),
     viteSingleFile(),
     VitePWA({
       strategies: "generateSW",
